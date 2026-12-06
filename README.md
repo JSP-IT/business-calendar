@@ -83,12 +83,14 @@ stored only in your own browser (IndexedDB).
 **With Docker:**
 
 ```bash
-docker compose up -d --build
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.1
 ```
+
+or, from a clone of this repository, `docker compose up -d --build`.
 
 Open http://localhost:8080 (set `PORT=9000` to use another port).
 
-**From a release:** download `business-calendar-v0.1.0.zip` from the
+**From a release:** download `business-calendar-v0.1.1.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 

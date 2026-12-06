@@ -50,3 +50,35 @@ jobs:
             --title "${GITHUB_REF_NAME}" \
             --notes-file ".github/release-notes-${GITHUB_REF_NAME}.md" \
             --verify-tag
+
+  image:
+    name: Publish container image
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and push ghcr.io/jsp-it/business-calendar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image=ghcr.io/jsp-it/business-calendar
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker buildx create --name release --use
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.version="$version" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            --label org.opencontainers.image.licenses=MIT \
+            --label org.opencontainers.image.title="Business Calendar" \
+            --label org.opencontainers.image.description="Annual business planning calendar with an interactive planning wheel; data stays in the browser" \
+            --tag "$image:$version" --tag "$image:${version%.*}" \
+            --push .
+          docker logout ghcr.io
