@@ -3,3 +3,4 @@
 *.jpg binary
 *.pdf binary
 *.csv -text
+*.ics -text
