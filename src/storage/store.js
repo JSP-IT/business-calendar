@@ -1,0 +1,203 @@
+// The application state and its persistence. Changes update the reactive state at once and are written to
+// IndexedDB shortly after; flush() writes everything pending and runs when the page is hidden or closed.
+
+import { reactive } from 'vue';
+import { applyTemplate as fromTemplate, initialData, newId, sampleData } from '../domain/defaults.js';
+import { setDone } from '../domain/plan.js';
+import { Database } from './db.js';
+
+export class Store {
+  constructor(db, data, delay = 300) {
+    this.db = db;
+    this.delay = delay;
+    this.pending = new Map();
+    this.timer = undefined;
+    this.writing = Promise.resolve();
+    this.state = reactive({ ...data, status: 'saved' });
+  }
+
+  /** Opens the database and loads the saved data, or starts with defaults in the given language. */
+  static async open(language, db, delay) {
+    const database = db ?? (await Database.open());
+    const saved = await database.load();
+    if (saved) return new Store(database, saved, delay);
+    const data = initialData(language);
+    await database.replaceAll(data);
+    return new Store(database, data, delay);
+  }
+
+  /** The stored data without the save status. */
+  get data() {
+    const { settings, categories, persons, activities, templates } = this.state;
+    return JSON.parse(JSON.stringify({ settings, categories, persons, activities, templates }));
+  }
+
+  schedule(key, write) {
+    this.pending.set(key, write);
+    this.state.status = 'saving';
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.flush(), this.delay);
+  }
+
+  /** Writes all pending changes. */
+  flush() {
+    clearTimeout(this.timer);
+    const writes = [...this.pending.values()];
+    this.pending.clear();
+    this.writing = this.writing
+      .then(() => Promise.all(writes.map((w) => w())))
+      .then(
+        () => {
+          if (this.pending.size === 0) this.state.status = 'saved';
+        },
+        () => {
+          this.state.status = 'error';
+        },
+      );
+    return this.writing;
+  }
+
+  // Settings, categories and people
+
+  updateSettings(values) {
+    this.state.settings = { ...this.state.settings, ...values };
+    this.schedule('settings', () => this.db.putMeta('settings', this.state.settings));
+  }
+
+  saveCategories() {
+    this.schedule('categories', () => this.db.putMeta('categories', this.state.categories));
+  }
+
+  savePersons() {
+    this.schedule('persons', () => this.db.putMeta('persons', this.state.persons));
+  }
+
+  addCategory(name, color) {
+    const category = { id: newId(), name, color };
+    this.state.categories = [...this.state.categories, category];
+    this.saveCategories();
+    return category;
+  }
+
+  updateCategory(id, values) {
+    this.state.categories = this.state.categories.map((c) => (c.id === id ? { ...c, ...values } : c));
+    this.saveCategories();
+  }
+
+  /** Deletes a category. Its activities and template items move to another category. */
+  deleteCategory(id, moveTo) {
+    if (id === moveTo || this.state.categories.length < 2) return;
+    this.state.categories = this.state.categories.filter((c) => c.id !== id);
+    this.saveCategories();
+    const moved = this.state.activities.filter((a) => a.categoryId === id).map((a) => ({ ...a, categoryId: moveTo, updatedAt: new Date().toISOString() }));
+    this.replaceActivities(moved);
+    for (const t of this.state.templates.filter((x) => x.items.some((i) => i.categoryId === id))) {
+      this.saveTemplate({ ...t, items: t.items.map((i) => (i.categoryId === id ? { ...i, categoryId: moveTo } : i)) });
+    }
+  }
+
+  addPerson(name) {
+    const person = { id: newId(), name };
+    this.state.persons = [...this.state.persons, person];
+    this.savePersons();
+    return person;
+  }
+
+  updatePerson(id, name) {
+    this.state.persons = this.state.persons.map((p) => (p.id === id ? { ...p, name } : p));
+    this.savePersons();
+  }
+
+  /** Deletes a person. Their activities become unassigned. */
+  deletePerson(id) {
+    this.state.persons = this.state.persons.filter((p) => p.id !== id);
+    this.savePersons();
+    this.replaceActivities(this.state.activities.filter((a) => a.personId === id).map((a) => ({ ...a, personId: '', updatedAt: new Date().toISOString() })));
+  }
+
+  // Activities
+
+  replaceActivities(changed) {
+    if (changed.length === 0) return;
+    const byId = new Map(changed.map((a) => [a.id, a]));
+    this.state.activities = this.state.activities.map((a) => byId.get(a.id) ?? a);
+    const copies = [...changed];
+    this.schedule(`activities:${newId()}`, () => this.db.putActivities(copies));
+  }
+
+  saveActivity(activity) {
+    const saved = { ...activity, updatedAt: new Date().toISOString() };
+    const exists = this.state.activities.some((a) => a.id === saved.id);
+    this.state.activities = exists ? this.state.activities.map((a) => (a.id === saved.id ? saved : a)) : [...this.state.activities, saved];
+    this.schedule(`activity:${saved.id}`, () => this.db.putActivity(saved));
+    return saved;
+  }
+
+  addActivities(list) {
+    this.state.activities = [...this.state.activities, ...list];
+    const copies = [...list];
+    this.schedule(`activities:${newId()}`, () => this.db.putActivities(copies));
+  }
+
+  deleteActivity(id) {
+    this.state.activities = this.state.activities.filter((a) => a.id !== id);
+    this.schedule(`activity:${id}`, () => this.db.deleteActivity(id));
+  }
+
+  setDone(id, date, done) {
+    const activity = this.state.activities.find((a) => a.id === id);
+    if (activity) this.saveActivity(setDone(activity, date, done));
+  }
+
+  // Templates
+
+  saveTemplate(template) {
+    if (template.builtIn || template.id.startsWith('builtin-')) return;
+    const exists = this.state.templates.some((t) => t.id === template.id);
+    this.state.templates = exists ? this.state.templates.map((t) => (t.id === template.id ? template : t)) : [...this.state.templates, template];
+    this.schedule(`template:${template.id}`, () => this.db.putTemplate(template));
+  }
+
+  deleteTemplate(id) {
+    this.state.templates = this.state.templates.filter((t) => t.id !== id);
+    this.schedule(`template:${id}`, () => this.db.deleteTemplate(id));
+  }
+
+  /** Adds a template's activities for a year, restoring default categories it needs. Returns the number added. */
+  applyTemplate(template, year, language) {
+    const { activities, categories } = fromTemplate(template, year, this.state.categories, language);
+    if (categories.length !== this.state.categories.length) {
+      this.state.categories = categories;
+      this.saveCategories();
+    }
+    this.addActivities(activities);
+    return activities.length;
+  }
+
+  /** Adds the sample people and annual plan for this year. Existing data is kept. */
+  loadSamples(language, now = new Date()) {
+    const sample = sampleData(language, now);
+    const missing = sample.categories.filter((c) => !this.state.categories.some((x) => x.id === c.id));
+    if (missing.length) {
+      this.state.categories = [...this.state.categories, ...missing];
+      this.saveCategories();
+    }
+    this.state.persons = [...this.state.persons, ...sample.persons];
+    this.savePersons();
+    this.addActivities(sample.activities);
+    return sample.activities.length;
+  }
+
+  /** Replaces all data, for example from a backup, in one transaction. */
+  async replaceAll(data) {
+    await this.flush();
+    this.state.status = 'saving';
+    try {
+      await this.db.replaceAll(data);
+    } catch (e) {
+      this.state.status = 'error';
+      throw e;
+    }
+    Object.assign(this.state, data, { status: 'saved' });
+  }
+}
