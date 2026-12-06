@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-06
+
+### Added
+
+- Container images for `linux/amd64` and `linux/arm64` on GitHub Container Registry (`ghcr.io/jsp-it/business-calendar:0.1.1` and
+  `:0.1`), published by the release workflow. The image is also part of the JSP Business Suite.
+
 ## [0.1.0] - 2026-12-06
 
 ### Added
@@ -24,5 +31,6 @@ All notable changes to this project are documented in this file. The format is b
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/JSP-IT/business-calendar/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/business-calendar/releases/tag/v0.1.0
