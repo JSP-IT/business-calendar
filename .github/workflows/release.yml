@@ -78,7 +78,7 @@ jobs:
             --label org.opencontainers.image.revision="${GITHUB_SHA}" \
             --label org.opencontainers.image.licenses=MIT \
             --label org.opencontainers.image.title="Business Calendar" \
-            --label org.opencontainers.image.description="Annual business planning calendar with an interactive planning wheel; data stays in the browser" \
+            --label org.opencontainers.image.description="Annual business planning calendar with an interactive planning wheel; data in the browser, or shared on the server with single sign-on" \
             --tag "$image:$version" --tag "$image:${version%.*}" \
             --push .
           docker logout ghcr.io

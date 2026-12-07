@@ -1,4 +1,6 @@
 # docker compose up -d   then open http://localhost:8080 (set PORT to use another port)
+# Local mode: no configuration is needed and the container stores nothing; every user's plan stays in their own
+# browser. For the shared server mode with single sign-on, see "Server mode" in the README.
 services:
   app:
     build: .
