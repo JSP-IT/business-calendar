@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-07
+
+### Changed
+
+- The container image is built on `nginxinc/nginx-unprivileged:1.31-alpine` (was 1.29). The app itself is unchanged.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added
@@ -31,6 +37,7 @@ All notable changes to this project are documented in this file. The format is b
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/JSP-IT/business-calendar/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/JSP-IT/business-calendar/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/business-calendar/releases/tag/v0.1.0
