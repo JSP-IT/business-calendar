@@ -1,5 +1,7 @@
 <script setup>
-// Settings: language and theme, categories, people, and the data on this device (backup, samples, clearing).
+// Settings: language and theme, categories, people, and the data on this device (backup, samples, clearing). In
+// server mode the language and theme are personal, the categories and people are shared and can be changed by
+// editors, and only admins can import a backup or clear the shared plan.
 import { computed, ref } from 'vue';
 import { Download, Plus, Trash2, Upload } from '@lucide/vue';
 import { initialData, LANGUAGES, THEMES } from '../domain/defaults.js';
@@ -7,6 +9,7 @@ import { BackupError, backupFileName, createBackup, LIMITS, parseBackup } from '
 import { download, readText } from '../files.js';
 import { language, t } from '../i18n/index.js';
 import { notify } from '../notify.js';
+import { canEdit, isAdmin, isServer } from '../session.js';
 import AppModal from '../components/AppModal.vue';
 
 const props = defineProps({ store: { type: Object, required: true } });
@@ -86,7 +89,15 @@ function deletePerson() {
 
 async function exportBackup() {
   await props.store.flush();
-  download(JSON.stringify(createBackup(props.store.data), null, 2), backupFileName(), 'application/json');
+  let backup;
+  try {
+    // Server mode: the plan as the server has it, with this person's settings.
+    backup = isServer() ? await props.store.db.backup() : createBackup(props.store.data);
+  } catch {
+    notify(t('notice.exportFailed'), 'error');
+    return;
+  }
+  download(JSON.stringify(backup, null, 2), backupFileName(), 'application/json');
   notify(t('notice.backupReady'), 'success');
 }
 
@@ -109,7 +120,7 @@ async function confirmImport() {
     await props.store.replaceAll(data);
     notify(t('notice.imported', { count: data.activities.length }), 'success');
   } catch {
-    notify(t('notice.saveFailed'), 'error');
+    notify(t(isServer() ? 'notice.saveFailedServer' : 'notice.saveFailed'), 'error');
   }
   importing.value = null;
 }
@@ -121,9 +132,13 @@ function loadSamples() {
 }
 
 async function clearAll() {
-  await props.store.replaceAll(initialData(language.value));
+  try {
+    await props.store.replaceAll(initialData(language.value));
+    notify(t('notice.cleared'));
+  } catch {
+    notify(t(isServer() ? 'notice.saveFailedServer' : 'notice.saveFailed'), 'error');
+  }
   clearing.value = false;
-  notify(t('notice.cleared'));
 }
 </script>
 
@@ -151,6 +166,7 @@ async function clearAll() {
           <input type="number" min="1" max="365" :value="state.settings.upcomingDays" @change="setDays($event.target.value)" />
         </label>
       </div>
+      <p v-if="isServer()" class="muted small">{{ t('settings.personal') }}</p>
     </section>
 
     <section class="card settings-section" aria-labelledby="settings-categories">
@@ -160,23 +176,25 @@ async function clearAll() {
           <input
             type="color"
             :value="c.color"
+            :disabled="!canEdit()"
             :aria-label="t('settings.colorOf', { name: c.name })"
             @change="store.updateCategory(c.id, { color: $event.target.value })"
           />
           <input
             class="grow"
             :value="c.name"
+            :readonly="!canEdit()"
             :maxlength="LIMITS.name"
             :aria-label="t('settings.nameOf', { name: c.name })"
             @change="rename($event, c, (id, name) => store.updateCategory(id, { name }))"
           />
           <span class="muted small">{{ t('settings.activities', { count: countIn(c.id) }) }}</span>
-          <button type="button" class="icon-button" :disabled="state.categories.length < 2" :aria-label="t('settings.deleteCategory', { name: c.name })" @click="startDeleteCategory(c)">
+          <button v-if="canEdit()" type="button" class="icon-button" :disabled="state.categories.length < 2" :aria-label="t('settings.deleteCategory', { name: c.name })" @click="startDeleteCategory(c)">
             <Trash2 :size="16" aria-hidden="true" />
           </button>
         </li>
       </ul>
-      <form class="add-row" @submit.prevent="addCategory">
+      <form v-if="canEdit()" class="add-row" @submit.prevent="addCategory">
         <input v-model="newCategory.color" type="color" :aria-label="t('settings.newCategoryColor')" />
         <input v-model="newCategory.name" class="grow" :maxlength="LIMITS.name" :placeholder="t('settings.newCategory')" :aria-label="t('settings.newCategory')" />
         <button type="submit" class="button"><Plus :size="16" aria-hidden="true" />{{ t('common.add') }}</button>
@@ -191,29 +209,32 @@ async function clearAll() {
           <input
             class="grow"
             :value="p.name"
+            :readonly="!canEdit()"
             :maxlength="LIMITS.name"
             :aria-label="t('settings.nameOf', { name: p.name })"
             @change="rename($event, p, (id, name) => store.updatePerson(id, name))"
           />
           <span class="muted small">{{ t('settings.activities', { count: countFor(p.id) }) }}</span>
-          <button type="button" class="icon-button" :aria-label="t('settings.deletePerson', { name: p.name })" @click="deletingPerson = p"><Trash2 :size="16" aria-hidden="true" /></button>
+          <button v-if="canEdit()" type="button" class="icon-button" :aria-label="t('settings.deletePerson', { name: p.name })" @click="deletingPerson = p"><Trash2 :size="16" aria-hidden="true" /></button>
         </li>
       </ul>
-      <form class="add-row" @submit.prevent="addPerson">
+      <form v-if="canEdit()" class="add-row" @submit.prevent="addPerson">
         <input v-model="newPerson" class="grow" :maxlength="LIMITS.name" :placeholder="t('settings.newPerson')" :aria-label="t('settings.newPerson')" />
         <button type="submit" class="button"><Plus :size="16" aria-hidden="true" />{{ t('common.add') }}</button>
       </form>
     </section>
 
     <section class="card settings-section" aria-labelledby="settings-data">
-      <h2 id="settings-data">{{ t('settings.data') }}</h2>
-      <p class="muted">{{ t('settings.privacy') }}</p>
+      <h2 id="settings-data">{{ isServer() ? t('settings.dataServer') : t('settings.data') }}</h2>
+      <p class="muted">{{ isServer() ? t('settings.privacyServer') : t('settings.privacy') }}</p>
       <div class="button-row">
         <button type="button" class="button" @click="exportBackup"><Download :size="16" aria-hidden="true" />{{ t('settings.exportBackup') }}</button>
-        <button type="button" class="button" @click="fileInput.click()"><Upload :size="16" aria-hidden="true" />{{ t('settings.importBackup') }}</button>
-        <input ref="fileInput" type="file" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-hidden="true" @change="chooseFile" />
-        <button type="button" class="button" @click="loadSamples">{{ t('settings.loadSamples') }}</button>
-        <button type="button" class="button button-danger" @click="clearing = true">{{ t('settings.clear') }}</button>
+        <template v-if="isAdmin()">
+          <button type="button" class="button" @click="fileInput.click()"><Upload :size="16" aria-hidden="true" />{{ isServer() ? t('settings.importBackupServer') : t('settings.importBackup') }}</button>
+          <input ref="fileInput" type="file" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-hidden="true" @change="chooseFile" />
+        </template>
+        <button v-if="canEdit()" type="button" class="button" @click="loadSamples">{{ t('settings.loadSamples') }}</button>
+        <button v-if="isAdmin()" type="button" class="button button-danger" @click="clearing = true">{{ isServer() ? t('settings.clearServer') : t('settings.clear') }}</button>
       </div>
       <p v-if="importError" class="field-error" role="alert">{{ importError }}</p>
     </section>
@@ -242,18 +263,18 @@ async function clearAll() {
 
     <AppModal v-if="importing" :title="t('settings.importTitle')" @close="importing = null">
       <p>{{ t('settings.importText', { activities: importing.activities.length, categories: importing.categories.length, persons: importing.persons.length, templates: importing.templates.length }) }}</p>
-      <p class="notice">{{ t('settings.importWarning') }}</p>
+      <p class="notice">{{ isServer() ? t('settings.importWarningServer') : t('settings.importWarning') }}</p>
       <template #footer>
         <button type="button" class="button" data-autofocus @click="importing = null">{{ t('common.cancel') }}</button>
         <button type="button" class="button button-danger" @click="confirmImport">{{ t('settings.replace') }}</button>
       </template>
     </AppModal>
 
-    <AppModal v-if="clearing" :title="t('settings.clearTitle')" @close="clearing = false">
-      <p>{{ t('settings.clearText') }}</p>
+    <AppModal v-if="clearing" :title="isServer() ? t('settings.clearTitleServer') : t('settings.clearTitle')" @close="clearing = false">
+      <p>{{ isServer() ? t('settings.clearTextServer') : t('settings.clearText') }}</p>
       <template #footer>
         <button type="button" class="button" data-autofocus @click="clearing = false">{{ t('common.cancel') }}</button>
-        <button type="button" class="button button-danger" @click="clearAll">{{ t('settings.clear') }}</button>
+        <button type="button" class="button button-danger" @click="clearAll">{{ isServer() ? t('settings.clearServer') : t('settings.clear') }}</button>
       </template>
     </AppModal>
   </div>

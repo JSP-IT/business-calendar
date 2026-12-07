@@ -1,5 +1,6 @@
 <script setup>
-// Creating and editing an activity. Opened from an occurrence, it also marks that occurrence done.
+// Creating and editing an activity. Opened from an occurrence, it also marks that occurrence done. Read-only for
+// people who may only view the plan (server mode).
 import { computed, reactive, ref } from 'vue';
 import { isIsoDate } from '../domain/dates.js';
 import { occurrences } from '../domain/recurrence.js';
@@ -11,6 +12,7 @@ const props = defineProps({
   activity: { type: Object, required: true },
   occurrenceDate: { type: String, default: '' },
   isNew: Boolean,
+  readonly: Boolean,
   categories: { type: Array, required: true },
   persons: { type: Array, required: true },
 });
@@ -39,6 +41,7 @@ function validate() {
 }
 
 function save() {
+  if (props.readonly) return;
   if (!validate()) {
     document.getElementById(`activity-${Object.keys(errors.value)[0]}`)?.focus();
     return;
@@ -54,45 +57,45 @@ function save() {
 </script>
 
 <template>
-  <AppModal :title="isNew ? t('activity.new') : t('activity.edit')" wide @close="emit('close')">
+  <AppModal :title="isNew ? t('activity.new') : readonly ? t('activity.view') : t('activity.edit')" wide @close="emit('close')">
     <form id="activity-form" class="form-grid" novalidate @submit.prevent="save">
       <div v-if="occurrenceDate && !isNew" class="span-2 occurrence-done">
         <label class="check">
-          <input type="checkbox" :checked="done" @change="toggleDone($event.target.checked)" />
+          <input type="checkbox" :checked="done" :disabled="readonly" @change="toggleDone($event.target.checked)" />
           {{ t('activity.doneOn', { date: formatDate(occurrenceDate) }) }}
         </label>
       </div>
       <label class="field span-2">
         <span>{{ t('activity.title') }}</span>
-        <input id="activity-title" v-model="form.title" :maxlength="LIMITS.title" :aria-invalid="errors.title ? 'true' : undefined" aria-describedby="activity-title-error" data-autofocus />
+        <input id="activity-title" v-model="form.title" :readonly="readonly" :maxlength="LIMITS.title" :aria-invalid="errors.title ? 'true' : undefined" aria-describedby="activity-title-error" data-autofocus />
         <span v-if="errors.title" id="activity-title-error" class="field-error">{{ errors.title }}</span>
       </label>
       <label class="field span-2">
         <span>{{ t('activity.description') }}</span>
-        <textarea v-model="form.description" rows="3" :maxlength="LIMITS.description"></textarea>
+        <textarea v-model="form.description" :readonly="readonly" rows="3" :maxlength="LIMITS.description"></textarea>
       </label>
       <label class="field">
         <span>{{ t('activity.category') }}</span>
-        <select id="activity-categoryId" v-model="form.categoryId" :aria-invalid="errors.categoryId ? 'true' : undefined">
+        <select id="activity-categoryId" v-model="form.categoryId" :disabled="readonly" :aria-invalid="errors.categoryId ? 'true' : undefined">
           <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
         <span v-if="errors.categoryId" class="field-error">{{ errors.categoryId }}</span>
       </label>
       <label class="field">
         <span>{{ t('activity.person') }}</span>
-        <select v-model="form.personId">
+        <select v-model="form.personId" :disabled="readonly">
           <option value="">{{ t('activity.nobody') }}</option>
           <option v-for="p in persons" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
       </label>
       <label class="field">
         <span>{{ form.recurrence === 'none' ? t('activity.date') : t('activity.firstDate') }}</span>
-        <input id="activity-date" v-model="form.date" type="date" min="1900-01-01" max="2200-12-31" :aria-invalid="errors.date ? 'true' : undefined" />
+        <input id="activity-date" v-model="form.date" :readonly="readonly" type="date" min="1900-01-01" max="2200-12-31" :aria-invalid="errors.date ? 'true' : undefined" />
         <span v-if="errors.date" class="field-error">{{ errors.date }}</span>
       </label>
       <label class="field">
         <span>{{ t('activity.recurrence') }}</span>
-        <select v-model="form.recurrence">
+        <select v-model="form.recurrence" :disabled="readonly">
           <option value="none">{{ t('recurrence.none') }}</option>
           <option value="monthly">{{ t('recurrence.monthly') }}</option>
           <option value="yearly">{{ t('recurrence.yearly') }}</option>
@@ -100,20 +103,25 @@ function save() {
       </label>
       <label v-if="form.recurrence !== 'none'" class="field">
         <span>{{ t('activity.until') }}</span>
-        <input id="activity-until" v-model="form.until" type="date" :min="form.date" max="2200-12-31" :aria-invalid="errors.until ? 'true' : undefined" />
+        <input id="activity-until" v-model="form.until" :readonly="readonly" type="date" :min="form.date" max="2200-12-31" :aria-invalid="errors.until ? 'true' : undefined" />
         <span v-if="errors.until" class="field-error">{{ errors.until }}</span>
         <span v-else class="muted small">{{ t('activity.untilHelp') }}</span>
       </label>
       <label class="check span-2">
-        <input v-model="form.deadline" type="checkbox" />
+        <input v-model="form.deadline" type="checkbox" :disabled="readonly" />
         {{ t('activity.isDeadline') }}
       </label>
       <p v-if="form.recurrence === 'monthly' && Number(form.date.slice(8, 10)) > 28" class="notice span-2">{{ t('activity.monthEndNote') }}</p>
     </form>
     <template #footer>
-      <button v-if="!isNew" type="button" class="button button-danger push-left" @click="confirmDelete = true">{{ t('common.delete') }}</button>
-      <button type="button" class="button" @click="emit('close')">{{ t('common.cancel') }}</button>
-      <button type="submit" form="activity-form" class="button button-primary">{{ t('common.save') }}</button>
+      <template v-if="readonly">
+        <button type="button" class="button" @click="emit('close')">{{ t('common.close') }}</button>
+      </template>
+      <template v-else>
+        <button v-if="!isNew" type="button" class="button button-danger push-left" @click="confirmDelete = true">{{ t('common.delete') }}</button>
+        <button type="button" class="button" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="submit" form="activity-form" class="button button-primary">{{ t('common.save') }}</button>
+      </template>
     </template>
   </AppModal>
   <AppModal v-if="confirmDelete" :title="t('activity.deleteTitle')" @close="confirmDelete = false">

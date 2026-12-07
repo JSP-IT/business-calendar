@@ -11,6 +11,7 @@ const props = defineProps({
   occurrences: { type: Array, required: true },
   categories: { type: Array, required: true },
   today: { type: String, required: true },
+  canCreate: { type: Boolean, default: true },
 });
 const emit = defineEmits(['open', 'create']);
 
@@ -36,7 +37,7 @@ const colorOf = (id) => props.categories.find((c) => c.id === id)?.color ?? '#88
         <template v-if="!cell.blank">
           <div class="month-cell-head">
             <span class="month-day" :aria-label="formatDate(cell.date)">{{ cell.day }}</span>
-            <button type="button" class="icon-button add-day" :aria-label="t('activity.newOn', { date: formatDate(cell.date) })" @click="emit('create', cell.date)"><Plus :size="14" aria-hidden="true" /></button>
+            <button v-if="canCreate" type="button" class="icon-button add-day" :aria-label="t('activity.newOn', { date: formatDate(cell.date) })" @click="emit('create', cell.date)"><Plus :size="14" aria-hidden="true" /></button>
           </div>
           <ul class="chips">
             <li v-for="o in cell.items" :key="o.activity.id">

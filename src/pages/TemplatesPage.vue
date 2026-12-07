@@ -9,6 +9,7 @@ import { occurrences } from '../domain/recurrence.js';
 import { LIMITS } from '../io/backup.js';
 import { language, months, t } from '../i18n/index.js';
 import { notify } from '../notify.js';
+import { canEdit } from '../session.js';
 import AppModal from '../components/AppModal.vue';
 
 const props = defineProps({ store: { type: Object, required: true } });
@@ -91,7 +92,7 @@ function remove() {
   <div class="page templates-page">
     <div class="page-head">
       <h1>{{ t('templates.title') }}</h1>
-      <button type="button" class="button button-primary" @click="startSave"><CopyPlus :size="16" aria-hidden="true" />{{ t('templates.saveYear') }}</button>
+      <button v-if="canEdit()" type="button" class="button button-primary" @click="startSave"><CopyPlus :size="16" aria-hidden="true" />{{ t('templates.saveYear') }}</button>
     </div>
     <p class="lead">{{ t('templates.intro') }}</p>
 
@@ -113,7 +114,7 @@ function remove() {
             </li>
           </ul>
         </details>
-        <div class="card-actions">
+        <div v-if="canEdit()" class="card-actions">
           <button type="button" class="button button-primary" @click="startApply(tpl)">{{ t('templates.apply') }}</button>
         </div>
       </article>
@@ -138,7 +139,7 @@ function remove() {
             </li>
           </ul>
         </details>
-        <div class="card-actions">
+        <div v-if="canEdit()" class="card-actions">
           <button type="button" class="button button-primary" @click="startApply(tpl)">{{ t('templates.apply') }}</button>
           <button type="button" class="icon-button" :aria-label="t('templates.delete', { name: tpl.name })" @click="deleting = tpl"><Trash2 :size="16" aria-hidden="true" /></button>
         </div>

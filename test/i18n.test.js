@@ -27,6 +27,8 @@ describe('translations', () => {
     }
     const dynamic = ['view.wheel', 'view.year', 'view.quarter', 'view.month', 'save.saving', 'save.saved', 'save.error', 'theme.system', 'theme.light', 'theme.dark', 'language.fi', 'language.en', 'filter.open', 'filter.done', 'recurrence.none', 'recurrence.monthly', 'recurrence.yearly', 'activity.deleteMessage', 'activity.deleteRecurring'];
     for (const code of ['notJson', 'notBackup', 'newerVersion', 'tooLarge', 'invalid']) dynamic.push(`backup.error.${code}`);
+    for (const problem of ['network', 'conflict', 'forbidden', 'invalid']) dynamic.push(`remote.${problem}`);
+    for (const role of ['viewer', 'editor', 'admin']) dynamic.push(`role.${role}`);
     for (const key of [...used, ...dynamic]) expect(keys.has(key), key).toBe(true);
     expect(used.size).toBeGreaterThan(100);
   });

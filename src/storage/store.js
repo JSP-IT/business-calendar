@@ -1,5 +1,6 @@
 // The application state and its persistence. Changes update the reactive state at once and are written to
-// IndexedDB shortly after; flush() writes everything pending and runs when the page is hidden or closed.
+// IndexedDB (local mode) or to the server (server mode) shortly after; flush() writes everything pending and runs
+// when the page is hidden or closed.
 
 import { reactive } from 'vue';
 import { applyTemplate as fromTemplate, initialData, newId, sampleData } from '../domain/defaults.js';
@@ -12,8 +13,15 @@ export class Store {
     this.delay = delay;
     this.pending = new Map();
     this.timer = undefined;
+    this.retryTimer = undefined;
     this.writing = Promise.resolve();
+    /** Grows with every change, so a reload from the server never overwrites a newer change. */
+    this.revision = 0;
+    /** Called with network, session, forbidden, conflict or invalid when a save to the server fails. */
+    this.onProblem = null;
     this.state = reactive({ ...data, status: 'saved' });
+    // Server mode: a record that someone else changed replaces the local one.
+    db.subscribe?.((kind, id, record) => this.applyRemote(kind, id, record));
   }
 
   /** Opens the database and loads the saved data, or starts with defaults in the given language. */
@@ -33,28 +41,90 @@ export class Store {
   }
 
   schedule(key, write) {
+    this.revision += 1;
     this.pending.set(key, write);
     this.state.status = 'saving';
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), this.delay);
   }
 
-  /** Writes all pending changes. */
+  /**
+   * Writes all pending changes. In server mode a change that could not be saved because the server or the session
+   * was not available stays pending (and visible) and is tried again; one that the server refused is replaced by
+   * what the server has.
+   */
   flush() {
     clearTimeout(this.timer);
-    const writes = [...this.pending.values()];
+    clearTimeout(this.retryTimer);
+    const writes = [...this.pending.entries()];
     this.pending.clear();
     this.writing = this.writing
-      .then(() => Promise.all(writes.map((w) => w())))
-      .then(
-        () => {
-          if (this.pending.size === 0) this.state.status = 'saved';
-        },
-        () => {
-          this.state.status = 'error';
-        },
-      );
+      .then(() => Promise.allSettled(writes.map(([, write]) => write())))
+      .then((results) => {
+        let failed = false;
+        let reload = false;
+        const problems = new Set();
+        results.forEach((result, i) => {
+          if (result.status === 'fulfilled') return;
+          const err = result.reason;
+          if (err?.problem) problems.add(err.problem);
+          if (err?.retry) {
+            const [key, write] = writes[i];
+            if (!this.pending.has(key)) this.pending.set(key, write);
+            failed = true;
+          } else if (err?.problem) {
+            // Refused by the server: a conflict has already brought the current record; otherwise reload.
+            if (err.problem !== 'conflict') reload = true;
+          } else {
+            failed = true;
+          }
+        });
+        if (failed) this.state.status = 'error';
+        else if (this.pending.size === 0) this.state.status = 'saved';
+        for (const problem of problems) this.onProblem?.(problem);
+        if (problems.has('network')) this.retryTimer = setTimeout(() => void this.flush(), 10_000);
+        if (reload) void this.refresh();
+      });
     return this.writing;
+  }
+
+  /** Calls fn with network, session, forbidden, conflict or invalid when a save to the server fails. */
+  watchProblems(fn) {
+    this.onProblem = fn;
+  }
+
+  /** Server mode: shows what others have changed, unless there are changes of this browser still to save. */
+  async refresh() {
+    if (!this.db.remote) return false;
+    await this.writing;
+    if (this.pending.size || this.state.status === 'error') return false;
+    const revision = this.revision;
+    let data;
+    try {
+      data = await this.db.load();
+    } catch (err) {
+      if (err?.problem) this.onProblem?.(err.problem);
+      return false;
+    }
+    if (revision !== this.revision || this.pending.size) return false;
+    const { categories, persons, activities, templates } = data;
+    Object.assign(this.state, { categories, persons, activities, templates });
+    return true;
+  }
+
+  /** Server mode, when the page is shown again: saves what is waiting, or else shows the latest plan. */
+  resume() {
+    if (this.pending.size) return this.flush();
+    return this.refresh();
+  }
+
+  /** A record as the server has it now (null: deleted). */
+  applyRemote(kind, id, record) {
+    const list = this.state[kind];
+    if (!Array.isArray(list)) return;
+    if (record === null) this.state[kind] = list.filter((x) => x.id !== id);
+    else if (list.some((x) => x.id === id)) this.state[kind] = list.map((x) => (x.id === id ? record : x));
+    else this.state[kind] = [...list, record];
   }
 
   // Settings, categories and people
@@ -192,12 +262,14 @@ export class Store {
   async replaceAll(data) {
     await this.flush();
     this.state.status = 'saving';
+    let stored;
     try {
-      await this.db.replaceAll(data);
+      stored = await this.db.replaceAll(data);
     } catch (e) {
       this.state.status = 'error';
       throw e;
     }
-    Object.assign(this.state, data, { status: 'saved' });
+    // In server mode the server returns what it stores now; the personal settings stay as they were.
+    Object.assign(this.state, stored ?? data, { status: 'saved' });
   }
 }
