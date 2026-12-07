@@ -91,7 +91,9 @@ jobs:
           grep -q 'PUBLIC_URL is required' err.txt
       - name: Smoke test in server mode
         run: |
-          docker run -d --name bcs -p 8081:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true             -e OIDC_ISSUER=http://127.0.0.1:9/realms/suite -e PUBLIC_URL=http://localhost:8081 -e OIDC_CLIENT_SECRET=ci-secret             business-calendar:ci
+          docker run -d --name bcs -p 8081:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -e OIDC_ISSUER=http://127.0.0.1:9/realms/suite -e PUBLIC_URL=http://localhost:8081 -e OIDC_CLIENT_SECRET=ci-secret \
+            business-calendar:ci
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null http://127.0.0.1:8081/healthz; then break; fi
             sleep 1
