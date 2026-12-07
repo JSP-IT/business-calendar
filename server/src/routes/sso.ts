@@ -1,15 +1,17 @@
-// Single sign-on and the JSP Business Suite summary and feed endpoints (integration contract version 1).
+// Single sign-on and the JSP Business Suite endpoints: summary, feed, agenda and demo data (integration contract
+// version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { APP_ID } from '../config.ts';
-import { parse, parseCookies, sessionCookie, type ServerContext } from '../http.ts';
+import { atLeast, parse, parseCookies, sessionCookie, type ServerContext } from '../http.ts';
 import { linkIdentity } from '../auth/link.ts';
 import { OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
-import { createSession, ROLES, SESSION_COOKIE } from '../auth/sessions.ts';
+import { createSession, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type Lang, type SsoError } from '../auth/sso-messages.ts';
-import { serverTimeZone } from '../services/dates.ts';
-import { suiteFeedItems, suiteSummaryItems } from '../services/suite.ts';
-import { suiteFeedQuery } from '../validation.ts';
+import { formatInZone, serverTimeZone } from '../services/dates.ts';
+import { addDemo } from '../services/demo.ts';
+import { suiteAgendaItems, suiteFeedItems, suiteSummaryItems } from '../services/suite.ts';
+import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery } from '../validation.ts';
 
 /**
  * Holds the state of a pending sign-in in the browser. The provider's callback is a cross-site navigation, so this
@@ -97,7 +99,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
    * The person behind a JSP Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
-  const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang } | null> => {
+  const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; role: Role } | null> => {
     reply.header('Cache-Control', 'no-store');
     const bearer = /^Bearer +([A-Za-z0-9._~+/-]+=*) *$/i.exec(req.headers.authorization ?? '')?.[1];
     if (!bearer) {
@@ -116,12 +118,23 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       reply.status(401).header('WWW-Authenticate', 'Bearer error="invalid_token"').send({ error: 'invalid_token', message: 'Invalid access token' });
       return null;
     }
-    const link = linkIdentity(ctx.db, identity, roleFromToken(identity.roles, ROLES), ctx.now());
-    if (!link.ok) {
+    const role = roleFromToken(identity.roles, ROLES);
+    const link = linkIdentity(ctx.db, identity, role, ctx.now());
+    if (!link.ok || !role) {
       reply.status(403).send({ error: 'forbidden', message: 'No access to this app' });
       return null;
     }
-    return { lang: pickLang(req.headers['accept-language']) };
+    return { lang: pickLang(req.headers['accept-language']), userId: link.userId, role };
+  };
+
+  /** As suitePerson, for the app's most privileged role only. */
+  const suiteAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
+    const person = await suitePerson(req, reply);
+    if (person && !atLeast(person.role, 'admin')) {
+      reply.status(403).send({ error: 'forbidden', message: 'You do not have permission to do this' });
+      return null;
+    }
+    return person;
   };
 
   /** Numbers for the JSP Business Suite dashboard, for a bearer access token of the provider. */
@@ -139,5 +152,54 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     // Without them: today in the app's own time zone.
     const day = { date: q.date ?? ctx.today(), tz: q.tz ?? serverTimeZone() };
     return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.records.plan(), person.lang, publicUrl, day, ctx.now()) };
+  });
+
+  /**
+   * Every day from `from` to `to` (at most 92 days) for JSP Business Suite: the same agenda items as the feed, with
+   * the same ids for the same activity on the same day, so clients can merge them.
+   */
+  app.get('/api/suite/agenda', async (req, reply) => {
+    const person = await suitePerson(req, reply);
+    if (!person) return reply;
+    const q = parse(suiteAgendaQuery, req.query);
+    const range = { from: q.from, to: q.to, tz: q.tz ?? serverTimeZone() };
+    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range) };
+  });
+
+  // Demo data for JSP Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
+  // the admin role. A body the suite may send with POST or DELETE is not used.
+  await app.register(async (scope) => {
+    scope.removeContentTypeParser('application/json');
+    scope.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: 1024 }, (_req, _body, done) => done(null, null));
+    const answer = () => {
+      const items = ctx.records.demoCount();
+      return { contract: 1, app: APP_ID, demo: { present: items > 0, items } };
+    };
+
+    scope.get('/api/suite/demo', async (req, reply) => {
+      const person = await suitePerson(req, reply);
+      if (!person) return reply;
+      return answer();
+    });
+
+    /** Adds the demo data, replacing an earlier demo: `?tz=<IANA zone>` (optional) defines today. */
+    scope.post('/api/suite/demo', async (req, reply) => {
+      const person = await suiteAdmin(req, reply);
+      if (!person) return reply;
+      const q = parse(suiteDemoQuery, req.query);
+      const tz = q.tz ?? serverTimeZone();
+      const now = ctx.now();
+      const user = ctx.db.prepare('SELECT id, name FROM users WHERE id = ?').get(person.userId) as { id: number; name: string };
+      addDemo(ctx.db, ctx.records, person.lang, { today: formatInZone(now.getTime(), tz).slice(0, 10), tz, now }, user);
+      return answer();
+    });
+
+    /** Removes every demo record and nothing else. */
+    scope.delete('/api/suite/demo', async (req, reply) => {
+      const person = await suiteAdmin(req, reply);
+      if (!person) return reply;
+      ctx.records.removeDemo(person.userId);
+      return answer();
+    });
   });
 }

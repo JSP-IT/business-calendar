@@ -1,4 +1,4 @@
-// The JSP Business Suite summary and feed endpoints.
+// The JSP Business Suite summary, feed and agenda endpoints (and the shared checks of the demo endpoint).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { as, backupFile, CLIENT_ID, makeApp, PLAN, PUBLIC_URL, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider } from './oidc-provider.ts';
@@ -36,6 +36,7 @@ const plan = { ...PLAN, categories, activities, templates: [] };
 type Summary = { contract: number; app: string; items: { id: string; label: string; value: number; tone: string; url: string }[] };
 type Item = { id: string; kind: string; time: string; allDay: boolean; end?: string; title: string; detail?: string; tone: string; url: string };
 type Feed = { contract: number; app: string; date: string; items: Item[] };
+type Agenda = { contract: number; app: string; from: string; to: string; items: Item[] };
 
 async function withPlan(data: object = plan): Promise<TestApp> {
   const t = await makeApp(provider, new Date(`${TODAY}T09:00:00`));
@@ -52,7 +53,7 @@ const call = (t: TestApp, url: string, token?: string, lang?: string) =>
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(lang ? { 'accept-language': lang } : {}) },
   });
 
-describe.each(['/api/suite/summary', '/api/suite/feed'])('%s', (url) => {
+describe.each(['/api/suite/summary', '/api/suite/feed', '/api/suite/agenda?from=2027-06-01&to=2027-06-30', '/api/suite/demo'])('%s', (url) => {
   it('answers 404 in local mode', async () => {
     const local = await makeApp(null);
     expect((await call(local, url, 'x')).statusCode).toBe(404);
@@ -153,7 +154,7 @@ describe('suite feed', () => {
     expect(body).toMatchObject({ contract: 1, app: 'business-calendar', date: TODAY });
     expect(body.items).toEqual([
       {
-        id: 'activity:rent',
+        id: `activity:rent:${TODAY}`,
         kind: 'agenda',
         time: '2027-06-15T00:00:00+03:00',
         allDay: true,
@@ -163,7 +164,7 @@ describe('suite feed', () => {
         url: `${PUBLIC_URL}/#/`,
       },
       {
-        id: 'activity:breakfast',
+        id: `activity:breakfast:${TODAY}`,
         kind: 'agenda',
         time: '2027-06-15T00:00:00+03:00',
         allDay: true,
@@ -230,15 +231,135 @@ describe('suite feed', () => {
     t = await withPlan({ ...plan, activities: [...activities, ...many] });
     const items = (await feed(`?date=${TODAY}&tz=Europe/Helsinki`)).items;
     expect(items).toHaveLength(50);
-    expect(items[0]!.id).toBe('activity:rent');
+    expect(items[0]!.id).toBe(`activity:rent:${TODAY}`);
     for (const i of items) {
       expect(i.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
       expect(i.title.length).toBeLessThanOrEqual(160);
       expect(i.url.startsWith(`${PUBLIC_URL}/`)).toBe(true);
     }
-    expect(items.find((i) => i.id === 'activity:m0')!.title.endsWith('…')).toBe(true);
+    expect(items.find((i) => i.id === `activity:m0:${TODAY}`)!.title.endsWith('…')).toBe(true);
     const times = items.map((i) => Date.parse(i.time));
     expect([...times].sort((a, b) => a - b)).toEqual(times);
     expect(new Set(items.map((i) => i.id)).size).toBe(50);
+  });
+});
+
+describe('suite agenda', () => {
+  let t: TestApp;
+  let token: string;
+  beforeEach(async () => {
+    t = await withPlan();
+    token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+  });
+  const agenda = async (query: string, lang = 'en') => {
+    const res = await call(t, `/api/suite/agenda${query}`, token, lang);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    return res.json() as Agenda;
+  };
+
+  it('refuses a missing or bad range or time zone, and more than 92 days', async () => {
+    for (const query of [
+      '',
+      '?from=2027-06-01',
+      '?to=2027-06-30',
+      '?from=2027-02-30&to=2027-03-01',
+      '?from=2027-06-01&to=soon',
+      '?from=2027-6-1&to=2027-06-30',
+      '?from=2027-06-01&to=2027-06-30&tz=Mars/Olympus_Mons',
+      '?from=2027-06-01&to=2027-06-30&tz=',
+      '?from=2027-06-30&to=2027-06-29',
+      '?from=2027-01-01&to=2027-04-03',
+      '?from=2027-01-01&to=2028-01-01',
+    ]) {
+      const res = await call(t, `/api/suite/agenda${query}`, token);
+      expect(res.statusCode, query).toBe(400);
+      expect(res.json().error, query).toBe('validation');
+    }
+    // 92 days, and a single day, are fine.
+    expect((await agenda('?from=2027-01-01&to=2027-04-02')).items.length).toBeGreaterThan(0);
+    expect((await agenda('?from=2027-06-15&to=2027-06-15')).items).toHaveLength(2);
+  });
+
+  it('lists every occurrence inside the range, all day at the start of its day, sorted by time and id', async () => {
+    const body = await agenda('?from=2027-06-14&to=2027-06-18&tz=Europe/Helsinki');
+    expect(body).toEqual({
+      contract: 1,
+      app: 'business-calendar',
+      from: '2027-06-14',
+      to: '2027-06-18',
+      items: [
+        {
+          id: `activity:breakfast:${TODAY}`,
+          kind: 'agenda',
+          time: '2027-06-15T00:00:00+03:00',
+          allDay: true,
+          title: 'Activity: Team breakfast',
+          detail: 'Sales · done',
+          tone: 'good',
+          url: `${PUBLIC_URL}/#/`,
+        },
+        {
+          id: `activity:rent:${TODAY}`,
+          kind: 'agenda',
+          time: '2027-06-15T00:00:00+03:00',
+          allDay: true,
+          title: 'Deadline: Pay rent',
+          detail: 'Financial administration',
+          tone: 'warning',
+          url: `${PUBLIC_URL}/#/`,
+        },
+        {
+          id: 'activity:soon:2027-06-18',
+          kind: 'agenda',
+          time: '2027-06-18T00:00:00+03:00',
+          allDay: true,
+          title: 'Activity: Price review',
+          detail: 'Sales',
+          tone: 'neutral',
+          url: `${PUBLIC_URL}/#/`,
+        },
+      ],
+    });
+  });
+
+  it('expands repeats within the range, in the language and time zone asked for', async () => {
+    const body = await agenda('?from=2027-01-01&to=2027-03-31&tz=America/New_York', 'fi');
+    expect(body.items.map((i) => [i.id, i.time, i.title, i.tone])).toEqual([
+      ['activity:vat:2027-01-12', '2027-01-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'good'],
+      ['activity:vat:2027-02-12', '2027-02-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'good'],
+      ['activity:vat:2027-03-12', '2027-03-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'warning'],
+    ]);
+    // Without a time zone: the app's own.
+    expect((await agenda('?from=2027-06-15&to=2027-06-15')).items[0]!.time).toBe('2027-06-15T00:00:00+03:00');
+  });
+
+  it('uses the feed’s ids for the same activity on the same day', async () => {
+    const range = (await agenda('?from=2027-06-01&to=2027-06-30&tz=Europe/Helsinki')).items;
+    expect(new Set(range.map((i) => i.id)).size).toBe(range.length);
+    for (const date of ['2027-06-12', TODAY, '2027-06-18', '2027-06-22']) {
+      const feed = await call(t, `/api/suite/feed?date=${date}&tz=Europe/Helsinki`, token);
+      const agendaOfFeed = (feed.json() as Feed).items.filter((i) => i.kind === 'agenda');
+      expect(agendaOfFeed.length, date).toBeGreaterThan(0);
+      for (const item of agendaOfFeed) expect(range.find((i) => i.id === item.id)).toEqual(item);
+    }
+    // The same ids on every call.
+    expect((await agenda('?from=2027-06-01&to=2027-06-30&tz=Europe/Helsinki')).items).toEqual(range);
+  });
+
+  it('returns at most 500 valid items', async () => {
+    const many = Array.from({ length: 520 }, (_, i) => ({ ...base, id: `m${String(i).padStart(3, '0')}`, title: `Task ${i}`, categoryId: 'sales', date: '2027-06-20' }));
+    // The longest record id still gives an id of at most 80 characters.
+    const long = { ...base, id: 'l'.repeat(64), title: 'Long id', categoryId: 'sales', date: '2027-06-10' };
+    t = await withPlan({ ...plan, activities: [...activities, long, ...many] });
+    const items = (await agenda('?from=2027-06-01&to=2027-06-30&tz=Europe/Helsinki')).items;
+    expect(items).toHaveLength(500);
+    expect(items.find((i) => i.title === 'Activity: Long id')!.id).toMatch(/^activity:x[0-9a-f]{40}:2027-06-10$/);
+    const times = items.map((i) => Date.parse(i.time));
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    for (const i of items) {
+      expect(i.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
+      expect(i.kind).toBe('agenda');
+    }
   });
 });
