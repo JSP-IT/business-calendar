@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Added
+
+- `GET /api/suite/agenda?from=&to=&tz=` for JSP Business Suite: the planned activities of every day of a range of up
+  to 92 days, repeats included, with the same items and ids as the day's feed.
+- `GET`, `POST` and `DELETE /api/suite/demo` for JSP Business Suite: administrators add a realistic, marked demo plan
+  in Finnish or English and remove it again without touching real data.
+
+### Changed
+
+- The ids of the feed's planned activities name the day too (`activity:<id>:<date>`), so a repeating activity has
+  one id per occurrence, as in the agenda.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
@@ -65,7 +79,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JSP-IT/business-calendar/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/business-calendar/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/JSP-IT/business-calendar/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/JSP-IT/business-calendar/compare/v0.1.0...v0.1.1
