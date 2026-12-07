@@ -1,9 +1,10 @@
 import js from '@eslint/js';
 import vue from 'eslint-plugin-vue';
+import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
 export default [
-  { ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', 'release/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', 'release/**', 'server/data/**'] },
   js.configs.recommended,
   ...vue.configs['flat/recommended'],
   {
@@ -31,5 +32,15 @@ export default [
   {
     files: ['scripts/**/*.mjs', 'vite.config.js', 'eslint.config.js', 'test/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  // The server of server mode, in TypeScript.
+  ...tseslint.configs.recommended.map((config) => ({ ...config, files: ['server/**/*.ts'] })),
+  {
+    files: ['server/**/*.ts'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-control-regex': 'off',
+    },
   },
 ];
