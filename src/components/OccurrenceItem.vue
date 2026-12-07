@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { Diamond } from '@lucide/vue';
 import { formatDate, t } from '../i18n/index.js';
+import { canEdit } from '../session.js';
 
 const props = defineProps({
   occurrence: { type: Object, required: true },
@@ -22,6 +23,7 @@ const overdue = computed(() => !props.occurrence.done && props.occurrence.date <
     <input
       type="checkbox"
       :checked="occurrence.done"
+      :disabled="!canEdit()"
       :aria-label="t('activity.markDoneFor', { title: occurrence.activity.title, date: formatDate(occurrence.date) })"
       @change="emit('toggle', occurrence, $event.target.checked)"
     />

@@ -8,3 +8,4 @@ release/
 .DS_Store
 playwright-report/
 test-results/
+/server/data/

@@ -1,5 +1,7 @@
-node_modules
-dist
+**/node_modules
+**/dist
+server/data
+server/test
 coverage
 release
 docs
@@ -8,3 +10,5 @@ test
 .git
 .github
 *.log
+.env
+.env.*

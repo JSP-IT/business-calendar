@@ -1,5 +1,6 @@
 // JSON backups. Importing validates every field, drops unknown ones and refuses the whole file when anything is
-// wrong, so a damaged or hand-edited file never leaves half-imported data behind.
+// wrong, so a damaged or hand-edited file never leaves half-imported data behind. The server (server mode) checks
+// every record it stores with the same functions.
 
 import { isIsoDate } from '../domain/dates.js';
 import { LANGUAGES, THEMES } from '../domain/defaults.js';
@@ -21,7 +22,8 @@ export const LIMITS = {
   backupBytes: 20 * 1024 * 1024,
 };
 
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Identifiers of categories, people, activities and templates. */
+export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 // Control characters other than tab and line breaks are refused in text.
 // eslint-disable-next-line no-control-regex -- control characters are exactly what this pattern looks for
@@ -99,17 +101,20 @@ function unique(list, path) {
   if (new Set(list.map((x) => x.id)).size !== list.length) fail(path);
 }
 
-function readCategory(value, path) {
+/** A valid category, or BackupError('invalid'). */
+export function readCategory(value, path) {
   const o = object(value, path);
   return { id: string(o, 'id', path, 64, { pattern: ID }), name: string(o, 'name', path, LIMITS.name, { required: true }), color: string(o, 'color', path, 7, { pattern: COLOR }).toLowerCase() };
 }
 
-function readPerson(value, path) {
+/** A valid person, or BackupError('invalid'). */
+export function readPerson(value, path) {
   const o = object(value, path);
   return { id: string(o, 'id', path, 64, { pattern: ID }), name: string(o, 'name', path, LIMITS.name, { required: true }) };
 }
 
-function readActivity(value, path, categoryIds, personIds) {
+/** A valid activity whose category and person are among the given ids, or BackupError('invalid'). */
+export function readActivity(value, path, categoryIds, personIds) {
   const o = object(value, path);
   const activity = {
     id: string(o, 'id', path, 64, { pattern: ID }),
@@ -138,7 +143,8 @@ function readActivity(value, path, categoryIds, personIds) {
   return activity;
 }
 
-function readTemplate(value, path, categoryIds) {
+/** A valid user template whose items' categories are among the given ids, or BackupError('invalid'). */
+export function readTemplate(value, path, categoryIds) {
   const o = object(value, path);
   const template = {
     id: string(o, 'id', path, 64, { pattern: ID }),
@@ -166,6 +172,12 @@ function readTemplate(value, path, categoryIds) {
   return template;
 }
 
+/** Valid personal settings (language, theme, upcoming days), or BackupError('invalid'). */
+export function readSettings(value, path) {
+  const s = object(value, path);
+  return { language: oneOf(s, 'language', path, LANGUAGES), theme: oneOf(s, 'theme', path, THEMES), upcomingDays: int(s, 'upcomingDays', path, 1, 365) };
+}
+
 /** Validates the text of a backup file and returns its data. Throws BackupError. */
 export function parseBackup(text) {
   if (text.length > LIMITS.backupBytes) throw new BackupError('tooLarge');
@@ -179,8 +191,7 @@ export function parseBackup(text) {
   if (!Number.isInteger(json.version) || json.version < 1) throw new BackupError('notBackup');
   if (json.version > BACKUP_VERSION) throw new BackupError('newerVersion');
 
-  const s = object(json.settings, 'settings');
-  const settings = { language: oneOf(s, 'language', 'settings', LANGUAGES), theme: oneOf(s, 'theme', 'settings', THEMES), upcomingDays: int(s, 'upcomingDays', 'settings', 1, 365) };
+  const settings = readSettings(json.settings, 'settings');
   const categories = array(json, 'categories', '', LIMITS.categories).map((c, i) => readCategory(c, `categories[${i}]`));
   if (categories.length === 0) fail('categories');
   const persons = array(json, 'persons', '', LIMITS.persons).map((p, i) => readPerson(p, `persons[${i}]`));

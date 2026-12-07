@@ -9,6 +9,7 @@ import { writeCalendar } from '../io/ics.js';
 import { download, fileName } from '../files.js';
 import { language, months, monthsShort, t } from '../i18n/index.js';
 import { notify } from '../notify.js';
+import { canEdit } from '../session.js';
 import ActivityDialog from '../components/ActivityDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
 import MonthView from '../components/MonthView.vue';
@@ -226,7 +227,7 @@ function exportIcs() {
       <div class="toolbar-actions">
         <button type="button" class="button" :disabled="exporting" @click="exportPdf"><FileDown :size="16" aria-hidden="true" />{{ t('export.pdf') }}</button>
         <button type="button" class="button" @click="exportIcs"><CalendarArrowDown :size="16" aria-hidden="true" />{{ t('export.ics') }}</button>
-        <button type="button" class="button button-primary" @click="create()"><CalendarPlus :size="16" aria-hidden="true" />{{ t('activity.new') }}</button>
+        <button v-if="canEdit()" type="button" class="button button-primary" @click="create()"><CalendarPlus :size="16" aria-hidden="true" />{{ t('activity.new') }}</button>
       </div>
     </div>
 
@@ -240,8 +241,9 @@ function exportIcs() {
         </p>
         <div v-if="state.activities.length === 0" class="empty-state">
           <h2>{{ t('calendar.emptyTitle') }}</h2>
-          <p>{{ t('calendar.emptyText') }}</p>
-          <p class="empty-actions">
+          <p v-if="!canEdit()">{{ t('calendar.emptyViewer') }}</p>
+          <p v-else>{{ t('calendar.emptyText') }}</p>
+          <p v-if="canEdit()" class="empty-actions">
             <a class="button button-primary" href="#/templates">{{ t('calendar.useTemplate') }}</a>
             <button type="button" class="button" @click="create()">{{ t('activity.new') }}</button>
           </p>
@@ -271,7 +273,7 @@ function exportIcs() {
             @toggle="toggle"
             @month="showMonth"
           />
-          <MonthView v-else :year="year" :month="month" :occurrences="list" :categories="state.categories" :today="today" @open="open" @create="create" />
+          <MonthView v-else :year="year" :month="month" :occurrences="list" :categories="state.categories" :today="today" :can-create="canEdit()" @open="open" @create="create" />
           <ul v-if="view === 'wheel'" class="legend" :aria-label="t('calendar.legend')">
             <li v-for="c in visibleCategories" :key="c.id"><span class="dot" :style="{ background: c.color }" aria-hidden="true"></span>{{ c.name }}</li>
             <li class="legend-shape"><span class="shape-circle" aria-hidden="true"></span>{{ t('export.activity') }}</li>
@@ -298,6 +300,7 @@ function exportIcs() {
       :activity="dialog.activity"
       :occurrence-date="dialog.occurrenceDate"
       :is-new="dialog.isNew"
+      :readonly="!canEdit()"
       :categories="state.categories"
       :persons="state.persons"
       @save="save"

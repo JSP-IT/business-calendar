@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    // The shared modules of the web client are compiled along: dist/server/src for the server, dist/src for them.
+    "rootDir": "..",
+    "sourceMap": true
+  },
+  "include": ["src"]
+}

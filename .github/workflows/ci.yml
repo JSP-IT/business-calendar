@@ -29,8 +29,12 @@ jobs:
           cache: npm
       - run: npm ci --no-fund
       - run: npm run lint
-      - run: npm test
+      - name: Type-check the server
+        run: npm run typecheck
+      - name: Test the web client and the server
+        run: npm test
       - run: npm run build
+      - run: npm run build:server
       - name: The build has no inline scripts or styles (the Content-Security-Policy refuses them)
         run: |
           ! grep -E '<script>|<script type="module">[^<]|<style|style="' dist/index.html
@@ -62,6 +66,10 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="app">'
+          curl -fsS http://127.0.0.1:8080/healthz | grep -q '"ok"'
+          curl -fsS http://127.0.0.1:8080/api/config | grep -q '"mode":"local"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/data)" = "404"
+          curl -fsSI http://127.0.0.1:8080/ | grep -qi 'cache-control: no-cache'
           curl -fsSI http://127.0.0.1:8080/ | grep -qi "content-security-policy: default-src 'self'"
           curl -fsSI http://127.0.0.1:8080/ | grep -qi 'x-frame-options: DENY'
           asset=$(curl -fsS http://127.0.0.1:8080/ | grep -o 'assets/index-[^"]*\.js' | head -1)
@@ -74,7 +82,29 @@ jobs:
             sleep 2
           done
           test "$status" = "healthy"
-          docker rm -f bc
+          docker rm -f -v bc
+      - name: Server mode refuses to start without a complete configuration
+        run: |
+          if docker run --rm -e OIDC_ISSUER=https://auth.example.test/realms/suite business-calendar:ci 2> err.txt; then
+            echo "::error::server mode started without PUBLIC_URL and a client secret"; exit 1
+          fi
+          grep -q 'PUBLIC_URL is required' err.txt
+      - name: Smoke test in server mode
+        run: |
+          docker run -d --name bcs -p 8081:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -e OIDC_ISSUER=http://127.0.0.1:9/realms/suite -e PUBLIC_URL=http://localhost:8081 -e OIDC_CLIENT_SECRET=ci-secret \
+            business-calendar:ci
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8081/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8081/api/config | grep -q '"mode":"server"'
+          curl -fsS http://127.0.0.1:8081/api/auth/status | grep -q '"user":null'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/data)" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'content-type: application/json' -d '{}' http://127.0.0.1:8081/api/activities/a1)" = "403"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/suite/summary)" = "401"
+          docker exec bcs test -s /data/business-calendar.db
+          docker rm -f -v bcs
       - name: Build the arm64 image as the release does
         run: |
           docker buildx create --name ci --use
