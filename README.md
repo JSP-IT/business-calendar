@@ -12,8 +12,14 @@ date and an optional **monthly or yearly repeat**. Mark each occurrence **done**
 **ready-made annual plan** for a small business, save your own year as a **template**, and **export** the plan as a
 **PDF** or an **iCalendar** file. The interface is in **Finnish and English**, with **light and dark themes**.
 
-There is **no server, no account and no external service**: the application is a static web page, and your plan is
-stored only in your own browser (IndexedDB).
+It works in two ways:
+
+- **Local mode** (the default): there is **no server, no account and no external service**. The application is a
+  static web page, and your plan is stored only in your own browser (IndexedDB).
+- **Server mode** (optional, switched on by configuration): the plan is stored on your organisation's server and
+  shared by everyone there. People sign in with **single sign-on** (OpenID Connect, such as Keycloak in
+  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and their **role** decides whether they can
+  view, edit or administer the plan. See [Server mode](#server-mode).
 
 ![The annual planning wheel with upcoming deadlines](docs/screenshots/wheel.png)
 
@@ -27,6 +33,7 @@ stored only in your own browser (IndexedDB).
 - [Exports: PDF and iCalendar](#exports-pdf-and-icalendar)
 - [Backups and where data is stored](#backups-and-where-data-is-stored)
 - [Sample files](#sample-files)
+- [Server mode](#server-mode)
 - [Deployment](#deployment)
 - [Development](#development)
 - [Security](#security)
@@ -60,6 +67,8 @@ stored only in your own browser (IndexedDB).
 - **JSON backups** of all data, validated completely before anything is replaced.
 - **Finnish and English** user interface, **light and dark themes** (or the device setting), desktop and phone
   layouts, keyboard-operable and labelled for screen readers.
+- **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
+  administrator roles, and the day's activities and numbers on the JSP Business Suite dashboard.
 
 ## Screenshots
 
@@ -83,14 +92,15 @@ stored only in your own browser (IndexedDB).
 **With Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.1
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.2
 ```
 
 or, from a clone of this repository, `docker compose up -d --build`.
 
-Open http://localhost:8080 (set `PORT=9000` to use another port).
+Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
+local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.1.2.zip` from the
+**From a release:** download `business-calendar-v0.2.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -156,8 +166,9 @@ person's activities.
 
 ## Backups and where data is stored
 
-All data is stored in **IndexedDB in your browser, on this device only**. Nothing is sent anywhere. Clearing the
-browser's site data for the page deletes it, and another browser or device does not see it.
+In **local mode** all data is stored in **IndexedDB in your browser, on this device only**. Nothing is sent
+anywhere. Clearing the browser's site data for the page deletes it, and another browser or device does not see it.
+(In [server mode](#server-mode) the plan is on the server instead, and backups work as described there.)
 
 - **Settings → Export backup** saves all activities and their completions, categories, people, your templates and
   settings in one JSON file. Export one regularly and keep it somewhere safe.
@@ -177,22 +188,174 @@ date set to 14 April 2027:
 
 The people in the sample data are invented.
 
+## Server mode
+
+In server mode the container is the application's own server: it keeps **one shared plan for the organisation** in
+a SQLite database, signs people in with **single sign-on** and checks every change against the person's **role**.
+It is meant for [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
+host names and the settings below for you, but works with any OpenID Connect provider that can put client roles
+in its tokens.
+
+Server mode is on when `OIDC_ISSUER` is set. Without it nothing changes: the image, the release archives and any
+static host run the local mode described above. The browser asks the server which mode it runs in
+(`GET /api/config`); a static host answers 404, which means local mode.
+
+### What changes for the people who use it
+
+- **Sign-in:** there is no password and no sign-in form. Opening the application goes straight to single sign-on
+  and back to the page asked for, so a person who is already signed in to the suite gets in without a click. After
+  signing out, a page with a "You have signed out." notice and a sign-in button is shown instead.
+- **One shared plan:** activities and their completions, categories, people and own templates are stored on the
+  server and shared by everyone. Changes are saved a moment after they are made, as in local mode, and the
+  header shows when they are saved. Coming back to the tab shows what others have changed meanwhile.
+- **Personal settings:** the language, the theme and the number of upcoming days are each person's own and stay in
+  their browser.
+- **Conflicts:** when two people change the same activity at the same time, the second save is refused and that
+  person sees "Someone else changed this; showing the latest version." with the other person's change.
+- **Failures:** when the server cannot be reached, unsaved changes stay on the page and are saved again shortly.
+  When the session has ended, a banner asks the person to sign in again in a new tab; the waiting changes are
+  saved when they come back.
+- The header shows the signed-in person, their role, a **Sign out** button and, with `SUITE_URL`, a link back to
+  the suite dashboard. Signing out also ends the single sign-on session.
+
+### Roles
+
+The role comes from the provider at every sign-in: the claim `resource_access.<client id>.roles` (Keycloak's client
+roles) holds `viewer`, `editor` or `admin`; with several, the most privileged one counts. A person without any of
+them gets a "You do not have access to this app" page and no session.
+
+| | Viewer | Editor | Admin |
+|---|:-:|:-:|:-:|
+| See the plan in every view, filter it, export PDF and iCalendar files | ✓ | ✓ | ✓ |
+| Export a backup of the shared plan | ✓ | ✓ | ✓ |
+| Add, change and delete activities, mark them done, apply and save templates | | ✓ | ✓ |
+| Change the categories and people, load the sample data | | ✓ | ✓ |
+| Import a backup that replaces the shared plan, clear the shared plan | | | ✓ |
+
+The server enforces the roles on every request; the browser only hides or disables what the role may not do.
+Viewers see the plan read-only with the note "You can view; ask your administrator for edit rights."
+
+### Running it
+
+Register the application at the provider as a confidential client (in the suite this is done for you):
+
+- client id `business-calendar` (or set `OIDC_CLIENT_ID`);
+- redirect URI `PUBLIC_URL/auth/oidc/callback` and post-logout redirect URI `PUBLIC_URL/`;
+- the authorization code flow with PKCE (`S256`) and the scopes `openid profile email`;
+- client roles `viewer`, `editor` and `admin` in `resource_access.<client id>.roles`.
+
+Then run the image with the settings, a volume for `/data` and HTTPS in front of it:
+
+```yaml
+services:
+  calendar:
+    image: ghcr.io/jsp-it/business-calendar:0.2
+    environment:
+      PUBLIC_URL: https://calendar.example.com
+      OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/calendar_oidc_secret
+      OIDC_PROVIDER_NAME: JSP Business Suite
+      SUITE_URL: https://example.com
+      TRUST_PROXY: "true"
+      TZ: Europe/Helsinki
+    secrets:
+      - calendar_oidc_secret
+    volumes:
+      - calendar-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+secrets:
+  calendar_oidc_secret:
+    file: ./secrets/calendar_oidc_secret
+volumes:
+  calendar-data:
+```
+
+Server mode refuses to start, with a message that names what is missing, when `PUBLIC_URL` or the client secret
+is not set. The database is created on the first start, and the first editor or administrator to open the empty
+plan fills it with the seven example categories, as in local mode.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns server mode on. |
+| `PUBLIC_URL` | – | The application's public address, for example `https://calendar.example.com`. Required in server mode: the sign-in addresses and the links on the suite dashboard are built from it. |
+| `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
+| `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
+| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the header. |
+| `DATABASE_PATH` | `/data/business-calendar.db` | SQLite database file of the shared plan. |
+| `COOKIE_SECURE` | `true` when `PUBLIC_URL` is `https://` | Mark the cookies `Secure`. |
+| `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` headers from a reverse proxy. |
+| `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity. |
+| `SESSION_MAX_HOURS` | `168` | Maximum session length. |
+| `TZ` | `UTC` in the image | Time zone that decides what "today" is for the suite dashboard's numbers. |
+| `HOST`, `PORT` | `0.0.0.0`, `8080` | Address and port to listen on. |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`. |
+
+### Backups and moving a plan to the server
+
+- **Settings → Export backup** downloads the shared plan in the same backup format as local mode, for every role.
+- **Settings → Import a backup (replaces the shared data)** is for administrators. It replaces the whole shared
+  plan of everyone, after the same complete validation as in local mode, in one transaction: a damaged file changes
+  nothing.
+- **To move a plan from a browser to the server**, export a backup in local mode and import it as an administrator
+  in server mode. Personal settings in the file are not imported.
+- Back up the `/data` volume as well, for example by copying the database file while the container is stopped.
+
+### JSP Business Suite dashboard
+
+The suite's dashboard asks the application, with the signed-in person's access token, for:
+
+- **Numbers** (`GET /api/suite/summary`): overdue activities that are not done (up to a year back), activities due
+  today, activities in the next 7 days, and all activities this year. Each links to the calendar.
+- **The day's feed** (`GET /api/suite/feed?date=YYYY-MM-DD&tz=<time zone>`): the activities planned on the day
+  (all day, with the category and the responsible person; deadlines that are not done are highlighted), and the
+  activities marked done during the day, up to now.
+
+Every role may see them. See the suite's
+[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+
+### API
+
+The browser uses a small JSON API. Every change needs the session cookie and the header
+`X-Requested-With: business-calendar`; answers are never cached.
+
+| Request | Role | Purpose |
+|---|---|---|
+| `GET /api/config` | – | The mode, and in server mode the provider name and suite address |
+| `GET /api/auth/status`, `POST /api/auth/logout` | – | The signed-in person; signing out |
+| `GET /auth/oidc/login?next=<path>`, `GET /auth/oidc/callback` | – | Single sign-on |
+| `GET /api/data` | viewer | The whole plan, with the version of every record |
+| `PUT /api/<kind>/<id>` with `{data, version}` | editor | Saves a category, person, activity or template; 409 with the current record when someone else changed it first |
+| `DELETE /api/<kind>/<id>` | editor | Deletes one |
+| `GET /api/backup`, `POST /api/backup` | viewer, admin | Exports or imports a backup |
+| `GET /api/suite/summary`, `GET /api/suite/feed` | viewer (bearer token) | The suite dashboard |
+| `GET /healthz` | – | Health check |
+
 ## Deployment
 
-The application is a static site: `npm run build` (or a release archive) produces `index.html`, an `assets`
-folder and `favicon.svg`. It uses relative paths and hash-based addresses (`#/templates`), so it works from any
+In local mode the application is a static site: `npm run build` (or a release archive) produces `index.html`, an
+`assets` folder and `favicon.svg`. It uses relative paths and hash-based addresses (`#/templates`), so it works from any
 folder or subpath and needs no rewrite rules. Serve it over **HTTPS**; browsers keep IndexedDB data per origin
 (scheme, host and port), so keep the same address once people use it.
 
-**Docker** (unprivileged nginx with security headers, see [nginx.conf](nginx.conf)):
+**Docker:** the image runs a small Node.js server as an unprivileged user, with the same security headers as
+[nginx.conf](nginx.conf) and a health check at `/healthz`. Without configuration it serves the site in local mode and
+stores nothing; the same image runs [server mode](#server-mode) when it is configured.
 
 ```bash
 docker compose up -d --build            # http://localhost:8080
 docker build -t business-calendar . && docker run -d -p 8080:8080 --read-only --tmpfs /tmp business-calendar
 ```
 
-**nginx:** copy the files to the web root and use the headers from [nginx.conf](nginx.conf), in particular the
-Content-Security-Policy:
+**nginx:** copy the files to the web root and use the headers from [nginx.conf](nginx.conf) (it is also in the
+release archives), in particular the Content-Security-Policy:
 
 ```nginx
 add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
@@ -223,12 +386,19 @@ Requirements: Node.js 24 or later.
 
 ```bash
 npm ci
-npm run dev          # development server with hot reload
-npm run lint         # ESLint
-npm test             # Vitest: dates, repeats, wheel geometry, filters, iCalendar, backups, storage, PDF and UI tests
+npm run dev          # development server with hot reload (local mode)
+npm run lint         # ESLint for the web client and the server
+npm run typecheck    # TypeScript check of the server
+npm test             # Vitest: the web client's tests, then the server's
 npm run build        # static site in dist/
+npm run build:server # compiled server in server/dist
+npm start            # the server: serves dist/ on http://127.0.0.1:8080, in server mode when OIDC_ISSUER is set
 npm run licenses     # licence check of production dependencies
 ```
+
+To try server mode in development, build the client, then start the server with `OIDC_ISSUER`, `PUBLIC_URL` and
+`OIDC_CLIENT_SECRET` pointing at a provider of your own (for example a Keycloak in a container); `npm run
+dev:server` restarts the server on changes. The database is created in `server/data/`.
 
 Project layout:
 
@@ -237,9 +407,12 @@ Project layout:
 | `src/domain` | Dates, repeats, filters, wheel geometry, default categories, templates and sample data |
 | `src/io` | iCalendar export and JSON backups |
 | `src/export` | PDF export |
-| `src/storage` | IndexedDB database and the application state |
+| `src/storage` | IndexedDB database, the server mode's remote database and API calls, and the application state |
+| `src/session.js` | The mode, the signed-in person and their role |
 | `src/components`, `src/pages` | Vue user interface |
 | `src/i18n` | Finnish and English texts |
+| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions, the data API, backups and the suite dashboard endpoints. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
+| `server/test` | Server tests, with a stand-in OpenID Connect provider |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
 
 ## Security

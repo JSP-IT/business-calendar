@@ -20,23 +20,30 @@ npm ci
 npm run dev    # http://localhost:5173
 ```
 
+The repository is an npm workspace: the web client is at the root (`src/`, `test/`) and the server of the optional
+server mode is in `server/` (TypeScript, Fastify and `node:sqlite`). The server shares the validation and date code
+of the client (`src/io/backup.js`, `src/domain`) instead of having its own copy.
+
 ## Before you open a pull request
 
 ```bash
 npm run lint
+npm run typecheck
 npm test
 npm run build
+npm run build:server
 ```
 
 CI runs the same steps, plus a dependency licence check, `npm audit`, a check that the build has no inline scripts
-or styles, and a Docker smoke test.
+or styles, and Docker smoke tests in local and server mode.
 
 ## Guidelines
 
 - **Small, focused pull requests** with a clear description of the change and why it is needed.
 - **Tests:** add or update tests with every behaviour change. Date, repeat, wheel, iCalendar, backup and storage
   changes need unit tests in `test/`; user interface changes need a test in `test/app.test.js` when they change a
-  workflow.
+  workflow. Server changes need tests in `server/test`; server mode in the browser is tested against the stand-in
+  server of `test/fake-server.js`.
 - **Dates:** activities happen on whole days. Keep dates as `YYYY-MM-DD` strings and use the functions in
   `src/domain/dates.js`; do not use `Date` objects for calendar arithmetic.
 - **Repeats:** the application (`src/domain/recurrence.js`) and the iCalendar export (`src/io/ics.js`) must agree.
@@ -44,8 +51,11 @@ or styles, and a Docker smoke test.
 - **Data model:** a change to stored data needs a backup format version, a migration in `src/storage/db.js` and
   validation in `src/io/backup.js`.
 - **Security:** never insert raw HTML (ESLint refuses `v-html` and `innerHTML`), never add inline scripts or styles
-  (the Content-Security-Policy refuses them), and do not add network requests: the application must work without
-  any server or external service.
+  (the Content-Security-Policy refuses them), and do not add network requests: in local mode the application must
+  work without any server or external service. Server mode talks only to its own server, through
+  `src/storage/api.js`.
+- **Server mode:** local mode must keep working unchanged. A new kind of stored data needs a server migration in
+  `server/src/db/migrations`, validation shared with the backup import, and a role check on its routes.
 - **Translations:** every text is in `src/i18n/en.js` and `src/i18n/fi.js`; a test checks that both have the same
   keys and that every key used in the code exists.
 - **Accessibility:** controls need visible labels or `aria-label`s, keyboard access and visible focus. Every part of

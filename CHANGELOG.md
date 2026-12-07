@@ -6,6 +6,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+### Added
+
+- Optional server mode, switched on with `OIDC_ISSUER`: one shared plan for the organisation, stored in SQLite on
+  the server, with single sign-on through OpenID Connect (Keycloak in JSP Business Suite). There is no password
+  sign-in: the app goes straight to single sign-on, shows a signed-out notice after signing out and signs out at the
+  provider too.
+- Roles from the provider (`resource_access.<client id>.roles`): viewers see the plan read-only, editors change it,
+  admins also import a backup that replaces the shared plan and clear it. The server checks the role on every
+  request.
+- Record versions in server mode: a change made from an old copy is refused, and the person sees the latest
+  version. Unsaved changes are kept and saved again when the server is back or the person has signed in again,
+  and others' changes appear when the tab is shown again.
+- `GET /api/suite/summary` and `GET /api/suite/feed` for the JSP Business Suite dashboard: overdue activities, those
+  due today, in the next 7 days and this year, and the day's planned and completed activities.
+- The signed-in person, their role, a sign-out button and a link back to the suite in the header (server mode).
+
+### Changed
+
+- The container image runs a small Node.js server (`node:24-alpine`, unprivileged) instead of nginx. Without
+  configuration it serves the site in local mode with the same security headers as before and stores nothing;
+  `/healthz` is the health check. The image declares a `/data` volume for server mode.
+- Backup validation is shared by the browser and the server, which validates every change like a backup import.
+
+Local mode, the default, is unchanged: the plan stays in the browser, and the static release archives work on any
+static host as before.
+
 ## [0.1.2] - 2026-12-07
 
 ### Changed
@@ -37,7 +65,8 @@ All notable changes to this project are documented in this file. The format is b
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JSP-IT/business-calendar/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/JSP-IT/business-calendar/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/JSP-IT/business-calendar/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/business-calendar/releases/tag/v0.1.0
