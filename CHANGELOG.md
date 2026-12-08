@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+### Added
+
+- Other apps' deadlines as a layer on the calendar (server mode with the new setting `SUITE_AGENDA_URLS`): the
+  agendas of the other JSP-IT Business Suite apps, asked with the signed-in person's own access token, as read-only
+  markers in the wheel, year, quarter and month views, with a link to each item in its app. A switch next to the
+  filters turns the layer off and on for each person; apps that cannot be reached are named, and a note asks to
+  sign in again when needed. The items are never saved, backed up or exported with the plan.
+- `GET /api/suite-layer?from=&to=` for the web client: the merged agenda items of the other apps for up to 400 days,
+  with the state of each app.
+- The person's access token, refresh token and its expiry are kept, sealed, in their server-side session and
+  refreshed before they expire, for calls to other apps of the suite. They never reach the browser.
+
+### Changed
+
+- JSP Business Suite is now called JSP-IT Business Suite.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
@@ -79,7 +97,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JSP-IT/business-calendar/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/business-calendar/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/business-calendar/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/JSP-IT/business-calendar/compare/v0.1.1...v0.1.2
