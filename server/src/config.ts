@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * How the app runs:
@@ -55,6 +56,24 @@ export interface OidcConfig {
 /** The app's name in the suite: its repository name. Also the client id at the provider when OIDC_CLIENT_ID is not set. */
 export const APP_ID = 'business-calendar';
 export const DEFAULT_CLIENT_ID = APP_ID;
+
+/**
+ * The app's version, from the server's package.json: the nearest one above this module, both when it runs from the
+ * sources (server/src) and when compiled (server/dist/server/src).
+ */
+export const APP_VERSION: string = (() => {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 6; i++) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string; version?: string };
+      if (pkg.name === `@${APP_ID}/server` && pkg.version) return pkg.version;
+    } catch {
+      // No package.json here: look one level up.
+    }
+    dir = dirname(dir);
+  }
+  return '0.0.0';
+})();
 
 function bool(value: string | undefined, fallback: boolean): boolean {
   if (value === undefined || value === '') return fallback;
