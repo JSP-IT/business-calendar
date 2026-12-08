@@ -1,4 +1,4 @@
-// The numbers, the "Today" feed and the agenda this app gives JSP Business Suite (integration contract version 1).
+// The numbers, the "Today" feed and the agenda this app gives JSP-IT Business Suite (integration contract version 1).
 // Occurrences come from the app's own recurrence code (src/domain/recurrence.js, shared with the web client), so the
 // dashboard counts exactly what the calendar shows. Everyone with a role in the app sees the whole plan, so the
 // answers are the same for every role.

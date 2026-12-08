@@ -1,4 +1,4 @@
-// The JSP Business Suite demo data: adding, marking and removing it.
+// The JSP-IT Business Suite demo data: adding, marking and removing it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { as, backupFile, CLIENT_ID, makeApp, PLAN, PUBLIC_URL, signIn, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider } from './oidc-provider.ts';

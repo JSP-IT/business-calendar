@@ -35,7 +35,7 @@ afterEach(() => {
 describe('choosing the mode', () => {
   it('runs in server mode when the server says so', async () => {
     fakeServer();
-    expect(await detectMode()).toEqual({ mode: 'server', providerName: 'JSP Business Suite', suiteUrl: 'https://suite.example.test/' });
+    expect(await detectMode()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/' });
   });
 
   it('falls back to local mode without a server: 404, network error, not JSON, or local mode', async () => {

@@ -31,7 +31,7 @@ export interface Config {
   publicUrl: string | null;
   /** Single sign-on (OpenID Connect); null in local mode. */
   oidc: OidcConfig | null;
-  /** Address of the JSP Business Suite dashboard, linked from the app; null hides the link. */
+  /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
 }
 
@@ -96,7 +96,7 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
 }
 
 /**
- * Single sign-on settings of the JSP Business Suite integration contract (version 1). Server mode has no password
+ * Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). Server mode has no password
  * sign-in at all, so it cannot start without a complete single sign-on configuration.
  */
 function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl'> {

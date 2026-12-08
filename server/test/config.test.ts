@@ -149,7 +149,7 @@ describe('server mode', () => {
     const t = await makeApp(provider, undefined, { clientDir });
     expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({
       mode: 'server',
-      providerName: 'JSP Business Suite',
+      providerName: 'JSP-IT Business Suite',
       suiteUrl: 'https://suite.example.test',
     });
     // Serving the client does not swallow the sign-in routes.

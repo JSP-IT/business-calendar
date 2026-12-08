@@ -18,7 +18,7 @@ It works in two ways:
   static web page, and your plan is stored only in your own browser (IndexedDB).
 - **Server mode** (optional, switched on by configuration): the plan is stored on your organisation's server and
   shared by everyone there. People sign in with **single sign-on** (OpenID Connect, such as Keycloak in
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and their **role** decides whether they can
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and their **role** decides whether they can
   view, edit or administer the plan. See [Server mode](#server-mode).
 
 ![The annual planning wheel with upcoming deadlines](docs/screenshots/wheel.png)
@@ -68,7 +68,7 @@ It works in two ways:
 - **Finnish and English** user interface, **light and dark themes** (or the device setting), desktop and phone
   layouts, keyboard-operable and labelled for screen readers.
 - **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
-  administrator roles, the day's activities and numbers on the JSP Business Suite dashboard, an agenda of any range
+  administrator roles, the day's activities and numbers on the JSP-IT Business Suite dashboard, an agenda of any range
   of days for the suite, and removable demo data.
 
 ## Screenshots
@@ -193,7 +193,7 @@ The people in the sample data are invented.
 
 In server mode the container is the application's own server: it keeps **one shared plan for the organisation** in
 a SQLite database, signs people in with **single sign-on** and checks every change against the person's **role**.
-It is meant for [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
+It is meant for [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
 host names and the settings below for you, but works with any OpenID Connect provider that can put client roles
 in its tokens.
 
@@ -255,7 +255,7 @@ services:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
       OIDC_CLIENT_SECRET_FILE: /run/secrets/calendar_oidc_secret
-      OIDC_PROVIDER_NAME: JSP Business Suite
+      OIDC_PROVIDER_NAME: JSP-IT Business Suite
       SUITE_URL: https://example.com
       TRUST_PROXY: "true"
       TZ: Europe/Helsinki
@@ -288,8 +288,8 @@ plan fills it with the seven example categories, as in local mode.
 | `PUBLIC_URL` | – | The application's public address, for example `https://calendar.example.com`. Required in server mode: the sign-in addresses and the links on the suite dashboard are built from it. |
 | `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
-| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the header. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
 | `DATABASE_PATH` | `/data/business-calendar.db` | SQLite database file of the shared plan. |
 | `COOKIE_SECURE` | `true` when `PUBLIC_URL` is `https://` | Mark the cookies `Secure`. |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` headers from a reverse proxy. |
@@ -309,7 +309,7 @@ plan fills it with the seven example categories, as in local mode.
   in server mode. Personal settings in the file are not imported.
 - Back up the `/data` volume as well, for example by copying the database file while the container is stopped.
 
-### JSP Business Suite dashboard
+### JSP-IT Business Suite dashboard
 
 The suite's dashboard asks the application, with the signed-in person's access token, for:
 

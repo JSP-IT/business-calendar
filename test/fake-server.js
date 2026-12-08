@@ -31,7 +31,7 @@ export function fakeServer(plan = {}, { user = { name: 'Anna Admin', email: 'ann
     bodies: [],
     /** When set, answers instead of the server: (method, path) => response or undefined. */
     intercept: null,
-    config: { mode: 'server', providerName: 'JSP Business Suite', suiteUrl: 'https://suite.example.test/' },
+    config: { mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/' },
     status: null,
     backups: [],
     plan() {
@@ -47,7 +47,7 @@ export function fakeServer(plan = {}, { user = { name: 'Anna Admin', email: 'ann
     const intercepted = server.intercept?.(method, path, options);
     if (intercepted) return intercepted;
     if (path === '/api/config') return response(200, server.config);
-    if (path === '/api/auth/status') return response(200, server.status ?? { user: server.user, sso: { providerName: 'JSP Business Suite' }, suiteUrl: server.config.suiteUrl, ssoAuto: !server.user, signedOut: false });
+    if (path === '/api/auth/status') return response(200, server.status ?? { user: server.user, sso: { providerName: 'JSP-IT Business Suite' }, suiteUrl: server.config.suiteUrl, ssoAuto: !server.user, signedOut: false });
     if (path === '/api/auth/logout') return response(200, { ok: true, logoutUrl: 'https://auth.example.test/logout' });
     if (!server.user) return response(401, { error: 'unauthenticated' });
     if (path === '/api/data' && method === 'GET') {

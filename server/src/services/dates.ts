@@ -8,7 +8,7 @@ export function localDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-// Instants in a time zone, for the JSP Business Suite feed. Activities happen on calendar dates (see
+// Instants in a time zone, for the JSP-IT Business Suite feed. Activities happen on calendar dates (see
 // src/domain/dates.js); "today" on the server follows its time zone (TZ), and the feed's caller names the zone that
 // defines its day.
 

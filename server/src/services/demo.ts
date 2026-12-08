@@ -1,4 +1,4 @@
-// Demo data for JSP Business Suite (POST and DELETE /api/suite/demo): the annual plan of a small Finnish company,
+// Demo data for JSP-IT Business Suite (POST and DELETE /api/suite/demo): the annual plan of a small Finnish company,
 // "Esimerkki Oy" / "Example Ltd", with dates relative to today. Every record is saved through RecordStore.put, so it
 // is validated like any other change, and marked as demo data, so removing the demo touches nothing else.
 import { addDays, daysInMonth, parts, toIso } from '../../../src/domain/dates.js';
