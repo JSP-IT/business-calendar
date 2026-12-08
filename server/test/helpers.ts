@@ -25,7 +25,7 @@ export function serverEnv(provider: FakeProvider, extra: Record<string, string> 
     NODE_ENV: 'test',
     OIDC_ISSUER: provider.issuer,
     OIDC_CLIENT_SECRET: 'test-secret',
-    OIDC_PROVIDER_NAME: 'JSP Business Suite',
+    OIDC_PROVIDER_NAME: 'JSP-IT Business Suite',
     PUBLIC_URL,
     SUITE_URL,
     ...extra,
@@ -33,7 +33,12 @@ export function serverEnv(provider: FakeProvider, extra: Record<string, string> 
 }
 
 /** An app in server mode (with a provider) or in local mode (without), on an in-memory database. */
-export async function makeApp(provider: FakeProvider | null, now = new Date('2027-06-15T09:00:00'), overrides: Partial<Config> = {}): Promise<TestApp> {
+export async function makeApp(
+  provider: FakeProvider | null,
+  now = new Date('2027-06-15T09:00:00'),
+  overrides: Partial<Config> = {},
+  deps: { suiteCallTimeoutMs?: number } = {},
+): Promise<TestApp> {
   const config: Config = {
     ...loadConfig(provider ? serverEnv(provider) : { NODE_ENV: 'test' }),
     clientDir: null,
@@ -44,7 +49,7 @@ export async function makeApp(provider: FakeProvider | null, now = new Date('202
   };
   const db = config.mode === 'server' ? openDatabase(':memory:') : null;
   const clock = { now };
-  const app = await buildApp({ config, db, now: () => clock.now });
+  const app = await buildApp({ config, db, now: () => clock.now, ...deps });
   return { app, db, config, clock };
 }
 

@@ -1,4 +1,4 @@
-// The JSP Business Suite summary, feed and agenda endpoints (and the shared checks of the demo endpoint).
+// The JSP-IT Business Suite summary, feed and agenda endpoints (and the shared checks of the demo endpoint).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { as, backupFile, CLIENT_ID, makeApp, PLAN, PUBLIC_URL, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider } from './oidc-provider.ts';

@@ -1,9 +1,11 @@
 <script setup>
-// A month as a calendar grid (weeks start on Monday). On narrow screens the grid becomes a list of days.
+// A month as a calendar grid (weeks start on Monday). On narrow screens the grid becomes a list of days. Deadlines of
+// other apps (the layer) follow the plan's activities of each day, as outlined chips with the app's monogram.
 import { computed } from 'vue';
 import { Plus } from '@lucide/vue';
 import { daysInMonth, toIso, weekday } from '../domain/dates.js';
 import { formatDate, months, t, weekdaysShort } from '../i18n/index.js';
+import { whenText } from '../suite-layer.js';
 
 const props = defineProps({
   year: { type: Number, required: true },
@@ -12,8 +14,10 @@ const props = defineProps({
   categories: { type: Array, required: true },
   today: { type: String, required: true },
   canCreate: { type: Boolean, default: true },
+  /** Items of other apps, read-only (see suite-layer.js). */
+  layer: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['open', 'create']);
+const emit = defineEmits(['open', 'create', 'layer']);
 
 const cells = computed(() => {
   const first = toIso(props.year, props.month, 1);
@@ -26,6 +30,18 @@ const cells = computed(() => {
   return list;
 });
 
+// Kept apart from the cells, so the layer arriving later does not redo the plan's part of the grid.
+const layerByDate = computed(() => {
+  const map = new Map();
+  for (const item of props.layer) {
+    const list = map.get(item.date);
+    if (list) list.push(item);
+    else map.set(item.date, [item]);
+  }
+  return map;
+});
+const layerOf = (date) => layerByDate.value.get(date) ?? [];
+
 const colorOf = (id) => props.categories.find((c) => c.id === id)?.color ?? '#888888';
 </script>
 
@@ -33,7 +49,12 @@ const colorOf = (id) => props.categories.find((c) => c.id === id)?.color ?? '#88
   <section class="month-view" :aria-label="`${months()[month - 1]} ${year}`">
     <div class="month-grid" role="presentation">
       <div v-for="w in weekdaysShort()" :key="w" class="month-weekday" aria-hidden="true">{{ w }}</div>
-      <div v-for="cell in cells" :key="cell.key" class="month-cell" :class="{ blank: cell.blank, today: cell.today, weekend: cell.weekend, empty: !cell.blank && cell.items.length === 0 }">
+      <div
+        v-for="cell in cells"
+        :key="cell.key"
+        class="month-cell"
+        :class="{ blank: cell.blank, today: cell.today, weekend: cell.weekend, empty: !cell.blank && cell.items.length === 0 && layerOf(cell.date).length === 0 }"
+      >
         <template v-if="!cell.blank">
           <div class="month-cell-head">
             <span class="month-day" :aria-label="formatDate(cell.date)">{{ cell.day }}</span>
@@ -50,6 +71,17 @@ const colorOf = (id) => props.categories.find((c) => c.id === id)?.color ?? '#88
                 @click="emit('open', o)"
               >
                 {{ o.activity.title }}
+              </button>
+            </li>
+            <li v-for="item in layerOf(cell.date)" :key="item.key">
+              <button
+                type="button"
+                class="chip chip-layer"
+                :title="`${item.title} · ${item.appName}`"
+                :aria-label="t('layer.item', { title: item.title, app: item.appName, when: whenText(item, formatDate) })"
+                @click="emit('layer', [item])"
+              >
+                <span class="monogram" aria-hidden="true">{{ item.monogram }}</span>{{ item.title }}
               </button>
             </li>
           </ul>

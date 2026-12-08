@@ -38,9 +38,9 @@ export class ApiError extends Error {
   }
 }
 
-/** A JSON request to the server, with the session cookie and the CSRF header. Throws ApiError. */
-export async function request(method, path, body) {
-  const headers = { Accept: 'application/json', [CSRF_HEADER]: CSRF_VALUE };
+/** A JSON request to the server, with the session cookie and the CSRF header (and any extra headers). Throws ApiError. */
+export async function request(method, path, body, extraHeaders = {}) {
+  const headers = { Accept: 'application/json', ...extraHeaders, [CSRF_HEADER]: CSRF_VALUE };
   let payload;
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -62,7 +62,7 @@ export async function request(method, path, body) {
 }
 
 /**
- * How to run: { mode: 'server', providerName, suiteUrl } when the server says so; { mode: 'local' } when there is
+ * How to run: { mode: 'server', providerName, suiteUrl, suiteLayer } when the server says so; { mode: 'local' } when there is
  * no such server (404 or another refusal, a network error, or an answer that is not JSON, as from a static host);
  * { mode: 'unavailable' } when a server is there but failing (5xx), so that nobody works in a local plan by mistake.
  */
@@ -86,5 +86,7 @@ export async function detectMode() {
     mode: 'server',
     providerName: typeof body.providerName === 'string' && body.providerName.trim() ? body.providerName.trim() : null,
     suiteUrl: safeUrl(body.suiteUrl),
+    // Whether the server shows the other apps' deadlines (SUITE_AGENDA_URLS).
+    suiteLayer: body.suiteLayer === true,
   };
 }

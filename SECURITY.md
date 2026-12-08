@@ -12,15 +12,16 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x | Yes |
-| 0.1.x | No |
+| 0.4.x | Yes |
+| < 0.4 | No |
 
 ## Scope
 
 Of particular interest: cross-site scripting through activity, category, person or template text or backups;
 injection into exported iCalendar files; files that make the application hang or crash the browser tab; anything
 that sends data off the device in local mode; and, in server mode, sign-in, session, role and cross-site request
-forgery problems and anything that lets a person read or change data their role does not allow.
+forgery problems, anything that lets a person read or change data their role does not allow, and anything that
+exposes the person's provider tokens or sends them anywhere else than the configured apps.
 
 ## How the application handles your data
 
@@ -32,12 +33,24 @@ forgery problems and anything that lets a person read or change data their role 
   is stored in a SQLite database on the organisation's server, with the user who created and last changed each
   record. For each person the server keeps the provider's subject, name, email address and role, and their
   sessions. Personal settings (language, theme, upcoming days) stay in the browser. Nothing is sent to any other
-  service than the organisation's own single sign-on provider.
+  service than the organisation's own single sign-on provider and, with `SUITE_AGENDA_URLS`, the other apps of
+  JSP-IT Business Suite listed there.
 - **Sign-in and sessions (server mode):** single sign-on only, with the OpenID Connect authorization code flow, PKCE,
   `state` and `nonce`; the ID token is validated (signature, issuer, audience, expiry, nonce). There are no
   passwords. Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Strict` cookie (`Secure`
   on HTTPS), and expire after inactivity and after a maximum time. Signing out ends the session at the provider
   too.
+- **Calls to other apps (server mode with `SUITE_AGENDA_URLS`):** the server asks the listed apps for their agenda
+  with the signed-in person's own access token, so each app applies that person's rights; there are no service
+  accounts or shared secrets between apps. The person's access token, refresh token and the access token's expiry
+  are kept only in their session row on the server, sealed with AES-256-GCM under a key derived from the client
+  secret and bound to the session, so a copy of the database alone gives no usable token. They are never sent to the
+  browser or written to the log, and they are deleted with the session at sign-out, when it expires or when the
+  person is deactivated. Refreshes use the client's credentials at the provider's token endpoint, one at a time per
+  session. Calls time out after 5 seconds and follow no redirects, so the token goes only to the listed addresses.
+  The apps' answers are treated as untrusted: their shape, types and lengths are checked, text is shown escaped, and
+  only `http`/`https` links are used (opened in a new tab with `noopener noreferrer`). Without the setting no tokens
+  are kept.
 - **Roles and requests (server mode):** the server checks the role on every request (viewer reads, editor changes the
   plan, admin imports backups). Every change needs the header `X-Requested-With: business-calendar`, which other
   sites cannot send, and every change is validated with the same code as a backup import: invalid data is refused

@@ -19,6 +19,8 @@
   --warning-border: #f2b84b;
   --focus: #2563eb;
   --today: #dc2626;
+  /* Deadlines of other apps (the layer): neutral ink, so they never look like a category. */
+  --layer: #334155;
   --shadow: 0 1px 2px rgb(15 23 42 / 6%), 0 4px 16px rgb(15 23 42 / 6%);
   --radius: 10px;
   color-scheme: light;
@@ -41,6 +43,7 @@
   --warning-bg: #3a2e12;
   --focus: #93c5fd;
   --today: #f87171;
+  --layer: #cbd5e1;
   --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 25%);
   color-scheme: dark;
 }
@@ -63,6 +66,7 @@
     --warning-bg: #3a2e12;
     --focus: #93c5fd;
     --today: #f87171;
+    --layer: #cbd5e1;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 25%);
     color-scheme: dark;
   }
@@ -717,6 +721,15 @@ textarea {
   transform: rotate(45deg) scale(0.85);
 }
 
+.shape-layer {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--layer);
+  border-radius: 2px;
+  background: var(--surface);
+}
+
 /* Planning wheel */
 
 .wheel {
@@ -847,6 +860,32 @@ textarea {
 .wheel-progress {
   font-size: 17px;
   fill: var(--muted);
+}
+
+/* The layer of other apps' deadlines on the wheel: hollow squares in a band around the year */
+
+.wheel-layer-guide {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.wheel-layer-marker rect {
+  fill: var(--surface);
+  stroke: var(--layer);
+  stroke-width: 2;
+}
+
+.wheel-layer-more {
+  fill: var(--layer);
+}
+
+.wheel-layer-marker:hover .wheel-marker-hit,
+.wheel-layer-marker:focus-visible .wheel-marker-hit {
+  fill: var(--surface-3);
+  stroke: var(--focus);
+  stroke-width: 2;
 }
 
 /* Lists of occurrences */
@@ -1085,6 +1124,121 @@ textarea {
 
 .chip.overdue {
   box-shadow: inset 0 0 0 1px var(--today);
+}
+
+/* The layer of other apps' deadlines: outlined with a dashed border and the app's monogram, never filled with a
+   category colour. */
+
+.chip-layer {
+  border: 1px dashed var(--layer);
+  border-left-width: 1px;
+  background: var(--surface);
+}
+
+.monogram {
+  display: inline-block;
+  flex: none;
+  min-width: 1.7em;
+  margin-right: 0.3rem;
+  padding: 0 0.2rem;
+  border: 1px solid var(--layer);
+  border-radius: 3px;
+  color: var(--layer);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.layer-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0.3rem 0 0;
+  border-top: 1px dashed var(--border);
+}
+
+.layer-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.25rem 0;
+}
+
+.layer-entry .monogram {
+  margin-top: 0.15rem;
+}
+
+.layer-notes:empty {
+  display: none;
+}
+
+.layer-note {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+
+.layer-spinner {
+  visibility: hidden;
+  color: var(--muted);
+}
+
+.layer-spinner.on {
+  visibility: visible;
+  animation: layer-spin 1s linear infinite;
+}
+
+@keyframes layer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.layer-toggle input {
+  margin: 0;
+}
+
+.layer-details {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.layer-detail {
+  padding: 0.5rem 0 0.75rem;
+  border-bottom: 1px solid var(--surface-3);
+}
+
+.layer-detail:last-child {
+  border-bottom: 0;
+}
+
+.layer-detail p {
+  margin: 0 0 0.4rem;
+}
+
+.layer-detail-title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.layer-app {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.layer-when {
+  color: var(--muted);
+}
+
+.layer-detail.tone-warning .layer-when,
+.layer-detail.tone-danger .layer-when {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 /* Pages and cards */
@@ -1375,6 +1529,10 @@ textarea {
   * {
     scroll-behavior: auto !important;
     transition: none !important;
+  }
+
+  .layer-spinner.on {
+    animation: none;
   }
 }
 

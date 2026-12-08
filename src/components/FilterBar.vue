@@ -57,6 +57,8 @@ function clear() {
         </select>
       </label>
       <button v-if="active" type="button" class="button button-small" @click="clear">{{ t('filter.clear') }}</button>
+      <!-- More choices of the page, such as the layer of other apps' deadlines. -->
+      <slot />
     </div>
   </div>
 </template>

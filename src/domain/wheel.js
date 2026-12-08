@@ -116,3 +116,34 @@ export function markerPositions(occurrenceList, categories) {
   }
   return { markers: placed, rings, markerRadius };
 }
+
+/**
+ * The layer of other apps' deadlines on the wheel: a band inside the centre circle, around the year, so the
+ * category rings stay as they are. Two lanes, outer first.
+ */
+export const LAYER_BAND = { lanes: [89, 78], size: 4.5 };
+
+/**
+ * One marker per day for the layer's items of a year (items: { date }), at the angle of the day. A day close to the
+ * previous one goes to the other lane, so neighbouring markers stay apart.
+ */
+export function layerMarkerPositions(items, year) {
+  const byDate = new Map();
+  for (const item of items) {
+    if (!item.date.startsWith(`${year}-`)) continue;
+    const list = byDate.get(item.date);
+    if (list) list.push(item);
+    else byDate.set(item.date, [item]);
+  }
+  const outer = LAYER_BAND.lanes[0];
+  const minGap = ((LAYER_BAND.size * 2.4) / (2 * Math.PI * outer)) * 360;
+  const markers = [];
+  let previous = null;
+  for (const date of [...byDate.keys()].sort()) {
+    const angle = angleOfDate(date);
+    const lane = previous && angle - previous.angle < minGap ? 1 - previous.lane : 0;
+    previous = { angle, lane };
+    markers.push({ date, items: byDate.get(date), angle, lane, size: LAYER_BAND.size, ...point(LAYER_BAND.lanes[lane], angle) });
+  }
+  return markers;
+}

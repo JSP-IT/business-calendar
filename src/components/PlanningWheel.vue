@@ -1,9 +1,10 @@
 <script setup>
 // The annual planning wheel: months on the outer ring, quarters inside them and one ring per category, with each
 // activity drawn at the angle of its date. Months and quarters open the month and quarter views; activities open
-// their details. Every interactive part is a focusable button with a text label.
+// their details. Every interactive part is a focusable button with a text label. Deadlines of other apps (the layer)
+// are drawn as hollow squares in a band around the year, one per day, and open their read-only details.
 import { computed } from 'vue';
-import { WHEEL, angleOfDate, arcPath, arcPathReversed, markerPositions, monthAngles, point, quarterAngles, ringSegment } from '../domain/wheel.js';
+import { LAYER_BAND, WHEEL, angleOfDate, arcPath, arcPathReversed, layerMarkerPositions, markerPositions, monthAngles, point, quarterAngles, ringSegment } from '../domain/wheel.js';
 import { formatDate, months, monthsShort, t } from '../i18n/index.js';
 
 const props = defineProps({
@@ -12,8 +13,10 @@ const props = defineProps({
   categories: { type: Array, required: true },
   today: { type: String, required: true },
   personName: { type: Function, required: true },
+  /** Items of other apps, read-only (see suite-layer.js). */
+  layer: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['open', 'month', 'quarter']);
+const emit = defineEmits(['open', 'month', 'quarter', 'layer']);
 
 const monthList = computed(() =>
   Array.from({ length: 12 }, (_, i) => {
@@ -66,6 +69,14 @@ function label(o) {
   const category = props.categories.find((c) => c.id === o.activity.categoryId);
   const parts = [formatDate(o.date), o.activity.title, o.activity.deadline ? t('activity.deadline') : '', category?.name ?? '', o.activity.personId ? props.personName(o.activity.personId) : '', status(o)];
   return parts.filter(Boolean).join(', ');
+}
+
+// A separate computation from the plan's markers: the layer arriving later does not redo them.
+const layerMarkers = computed(() => layerMarkerPositions(props.layer, props.year));
+
+function layerLabel(m) {
+  const items = m.items.map((i) => `${i.title} (${i.appName})`).join('; ');
+  return `${t('layer.day', { count: m.items.length, date: formatDate(m.date) })}: ${items}`;
 }
 
 function diamond(m) {
@@ -150,6 +161,24 @@ function key(e, fn) {
         <circle :cx="WHEEL.center" :cy="WHEEL.center" :r="WHEEL.ringsInner - 10" />
         <text :x="WHEEL.center" :y="WHEEL.center - 8" text-anchor="middle" class="wheel-year">{{ year }}</text>
         <text :x="WHEEL.center" :y="WHEEL.center + 26" text-anchor="middle" class="wheel-progress">{{ t('wheel.progress', stats) }}</text>
+      </g>
+      <g v-if="layerMarkers.length" class="wheel-layer">
+        <circle :cx="WHEEL.center" :cy="WHEEL.center" :r="LAYER_BAND.lanes[0]" class="wheel-layer-guide" aria-hidden="true" />
+        <g
+          v-for="m in layerMarkers"
+          :key="m.date"
+          class="wheel-layer-marker"
+          role="button"
+          tabindex="0"
+          :aria-label="layerLabel(m)"
+          @click="emit('layer', m.items)"
+          @keydown="key($event, () => emit('layer', m.items))"
+        >
+          <title>{{ layerLabel(m) }}</title>
+          <circle class="wheel-marker-hit" :cx="m.x" :cy="m.y" :r="m.size + 3.5" />
+          <rect :x="m.x - m.size" :y="m.y - m.size" :width="m.size * 2" :height="m.size * 2" rx="1.5" />
+          <circle v-if="m.items.length > 1" :cx="m.x" :cy="m.y" r="1.6" class="wheel-layer-more" />
+        </g>
       </g>
     </svg>
   </figure>

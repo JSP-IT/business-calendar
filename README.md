@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/business-calendar)](https://github.com/JSP-IT/business-calendar/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Business Calendar also works on its own, as described below.
+
 Plan the business year on an **annual planning wheel**. Business Calendar helps a small business keep track of the
 things that come round every month and every year: tax and payroll deadlines, financial statements, campaigns,
 reviews, maintenance and audits. Each activity has a **category** with its own colour, a **responsible person**, a
@@ -18,7 +20,7 @@ It works in two ways:
   static web page, and your plan is stored only in your own browser (IndexedDB).
 - **Server mode** (optional, switched on by configuration): the plan is stored on your organisation's server and
   shared by everyone there. People sign in with **single sign-on** (OpenID Connect, such as Keycloak in
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and their **role** decides whether they can
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and their **role** decides whether they can
   view, edit or administer the plan. See [Server mode](#server-mode).
 
 ![The annual planning wheel with upcoming deadlines](docs/screenshots/wheel.png)
@@ -68,8 +70,9 @@ It works in two ways:
 - **Finnish and English** user interface, **light and dark themes** (or the device setting), desktop and phone
   layouts, keyboard-operable and labelled for screen readers.
 - **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
-  administrator roles, the day's activities and numbers on the JSP Business Suite dashboard, an agenda of any range
-  of days for the suite, and removable demo data.
+  administrator roles, the day's activities and numbers on the JSP-IT Business Suite dashboard, an agenda of any range
+  of days for the suite, removable demo data, and the **other apps' deadlines** of the suite as a read-only layer
+  on the calendar.
 
 ## Screenshots
 
@@ -93,7 +96,7 @@ It works in two ways:
 **With Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.3
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.4
 ```
 
 or, from a clone of this repository, `docker compose up -d --build`.
@@ -101,7 +104,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.3.0.zip` from the
+**From a release:** download `business-calendar-v0.4.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -193,7 +196,7 @@ The people in the sample data are invented.
 
 In server mode the container is the application's own server: it keeps **one shared plan for the organisation** in
 a SQLite database, signs people in with **single sign-on** and checks every change against the person's **role**.
-It is meant for [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
+It is meant for [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
 host names and the settings below for you, but works with any OpenID Connect provider that can put client roles
 in its tokens.
 
@@ -218,6 +221,8 @@ static host run the local mode described above. The browser asks the server whic
   saved when they come back.
 - The header shows the signed-in person, their role, a **Sign out** button and, with `SUITE_URL`, a link back to
   the suite dashboard. Signing out also ends the single sign-on session.
+- **Other apps' deadlines:** with `SUITE_AGENDA_URLS`, the calendar can show the deadlines, meetings, bookings and
+  tasks of the suite's other apps on top of the plan. See [Other apps' deadlines](#other-apps-deadlines).
 
 ### Roles
 
@@ -250,13 +255,15 @@ Then run the image with the settings, a volume for `/data` and HTTPS in front of
 ```yaml
 services:
   calendar:
-    image: ghcr.io/jsp-it/business-calendar:0.3
+    image: ghcr.io/jsp-it/business-calendar:0.4
     environment:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
       OIDC_CLIENT_SECRET_FILE: /run/secrets/calendar_oidc_secret
-      OIDC_PROVIDER_NAME: JSP Business Suite
+      OIDC_PROVIDER_NAME: JSP-IT Business Suite
       SUITE_URL: https://example.com
+      # Optional: the other apps whose deadlines the calendar shows (their addresses inside your network).
+      SUITE_AGENDA_URLS: http://checklists.example.com,http://meetings.example.com
       TRUST_PROXY: "true"
       TZ: Europe/Helsinki
     secrets:
@@ -288,14 +295,15 @@ plan fills it with the seven example categories, as in local mode.
 | `PUBLIC_URL` | – | The application's public address, for example `https://calendar.example.com`. Required in server mode: the sign-in addresses and the links on the suite dashboard are built from it. |
 | `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
-| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the header. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
+| `SUITE_AGENDA_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps whose deadlines the calendar shows, as the calendar's server reaches them. Empty or unset hides the layer; it is off without single sign-on. An invalid address stops the start with a message. See [Other apps' deadlines](#other-apps-deadlines). |
 | `DATABASE_PATH` | `/data/business-calendar.db` | SQLite database file of the shared plan. |
 | `COOKIE_SECURE` | `true` when `PUBLIC_URL` is `https://` | Mark the cookies `Secure`. |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` headers from a reverse proxy. |
 | `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity. |
 | `SESSION_MAX_HOURS` | `168` | Maximum session length. |
-| `TZ` | `UTC` in the image | Time zone that decides what "today" is for the suite dashboard's numbers. |
+| `TZ` | `UTC` in the image | Time zone that decides what "today" is for the suite dashboard's numbers, and the days of the other apps' deadlines. |
 | `HOST`, `PORT` | `0.0.0.0`, `8080` | Address and port to listen on. |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`. |
 
@@ -309,7 +317,7 @@ plan fills it with the seven example categories, as in local mode.
   in server mode. Personal settings in the file are not imported.
 - Back up the `/data` volume as well, for example by copying the database file while the container is stopped.
 
-### JSP Business Suite dashboard
+### JSP-IT Business Suite dashboard
 
 The suite's dashboard asks the application, with the signed-in person's access token, for:
 
@@ -341,6 +349,75 @@ example data and removes it again.
 Every record the demo adds is marked as demo data in the database, so removing it never depends on names or
 content. The invented people are names in the plan only: they are no users and cannot sign in.
 
+### Other apps' deadlines
+
+With `SUITE_AGENDA_URLS`, the calendar shows what is due in the other apps of JSP-IT Business Suite (checklists,
+meetings, bookings, contract and document deadlines, onboarding tasks and the like) as a layer on top of the plan.
+The suite sets the addresses of all its apps that have a server; the calendar leaves out an address that points to
+itself.
+
+- **For everyone with a role:** the switch **Other apps' deadlines** next to the filters is on by default, and each
+  person's choice is remembered in their browser.
+- **Every view:** on the wheel the items are hollow squares in a band around the year, one per day; in the year and
+  quarter views they are listed under each month's activities; in the month view they are outlined chips with the
+  app's initials. Each opens its title, details, time and app, with a link to the item in its own app (in a new
+  tab). Only the range on the screen is asked, after the plan is drawn, so the plan never waits for the layer.
+- **Read-only:** the items are never saved in the plan, never edited here, and are not part of backups, the PDF or
+  the iCalendar export. They follow the person's rights in each app: an app where the person has no role, or an
+  older version without an agenda, is left out without a word.
+- **When something fails:** an app that cannot be reached is named in a small note ("Not reachable right now:
+  Meeting Minutes."), and the others are still shown. When the person's sign-in has to be renewed, a note links to
+  single sign-on, which returns to the same page.
+
+How it works: the browser asks the calendar's own server (`GET /api/suite-layer?from=YYYY-MM-DD&to=YYYY-MM-DD`, at
+most 400 days). The server asks every app's `GET /api/suite/agenda` in parallel, in parts of at most 92 days, with
+the signed-in person's **own access token**; each app applies the person's role there. No service accounts or
+shared secrets are involved: Keycloak puts every app the person has a role in into the token's audience. Each call
+has 5 seconds, and redirects are not followed. The answers are checked as untrusted input (contract version 1,
+types, lengths; only `http`/`https` links) and kept for at most a minute per session and range.
+
+**The person's tokens:** at sign-in, the access token, the refresh token and the access token's expiry are kept in
+the person's session on the server, sealed with AES-256-GCM under a key derived from the client secret. They are
+never sent to the browser and never logged, and they are deleted with the session at sign-out or when it ends. An
+access token that expires within 30 seconds is refreshed at the provider's token endpoint (with the client id and
+secret) before a call; parallel calls of one session wait for one refresh. A session from before version 0.4.0, or
+one whose refresh is refused, gets the "sign in again" note. Without `SUITE_AGENDA_URLS` no tokens are kept.
+
+The answer to the browser:
+
+```json
+{
+  "items": [
+    {
+      "app": "meeting-minutes",
+      "appName": "Meeting Minutes",
+      "id": "meeting:12",
+      "kind": "agenda",
+      "date": "2026-12-10",
+      "time": "2026-12-10T10:00:00+02:00",
+      "end": "2026-12-10T11:00:00+02:00",
+      "allDay": false,
+      "title": "Weekly team meeting",
+      "detail": "Meeting room 2",
+      "tone": "neutral",
+      "url": "https://meetings.example.com/meetings/12"
+    }
+  ],
+  "sources": [{ "app": "meeting-minutes", "appName": "Meeting Minutes", "state": "ok" }],
+  "signIn": false
+}
+```
+
+- `items`: the apps' agenda items with `app` and `appName`, and `date`, the day in the calendar's time zone (`TZ`);
+  `time` and `end` are given in that zone too. De-duplicated by app and id, sorted by time, at most 5000. `url` is
+  `null` when the app gave no `http(s)` address. `appName` comes from a built-in table of the JSP-IT apps, else it
+  is the app's id.
+- `sources`: one per app, with `state` `ok`, `forbidden` (403: no role there), `unsupported` (404 or 405: a version
+  without the agenda) or `unavailable` (any other answer, a timeout, a network error, an answer that is not a
+  contract 1 agenda, or 401). An app that has not answered yet is named by its host.
+- `signIn`: `true` when the person has to sign in again: there is no token, its refresh failed, or an app refused
+  the token (401).
+
 ### API
 
 The browser uses a small JSON API. Every change needs the session cookie and the header
@@ -349,13 +426,14 @@ access token instead of the cookie and need no such header.
 
 | Request | Role | Purpose |
 |---|---|---|
-| `GET /api/config` | – | The mode, and in server mode the provider name and suite address |
+| `GET /api/config` | – | The mode, and in server mode the provider name, the suite address and whether the layer of other apps' deadlines is on |
 | `GET /api/auth/status`, `POST /api/auth/logout` | – | The signed-in person; signing out |
 | `GET /auth/oidc/login?next=<path>`, `GET /auth/oidc/callback` | – | Single sign-on |
 | `GET /api/data` | viewer | The whole plan, with the version of every record |
 | `PUT /api/<kind>/<id>` with `{data, version}` | editor | Saves a category, person, activity or template; 409 with the current record when someone else changed it first |
 | `DELETE /api/<kind>/<id>` | editor | Deletes one |
 | `GET /api/backup`, `POST /api/backup` | viewer, admin | Exports or imports a backup |
+| `GET /api/suite-layer?from=&to=` | viewer | Other apps' deadlines for the range shown (with `SUITE_AGENDA_URLS` only) |
 | `GET /api/suite/summary`, `GET /api/suite/feed`, `GET /api/suite/agenda` | viewer (bearer token) | The suite dashboard and agenda |
 | `GET /api/suite/demo`, `POST /api/suite/demo`, `DELETE /api/suite/demo` | viewer, admin, admin (bearer token) | Whether demo data is there; adding and removing it |
 | `GET /healthz` | – | Health check |
@@ -433,8 +511,9 @@ Project layout:
 | `src/session.js` | The mode, the signed-in person and their role |
 | `src/components`, `src/pages` | Vue user interface |
 | `src/i18n` | Finnish and English texts |
-| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions, the data API, backups and the suite endpoints (summary, feed, agenda and demo data). It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
-| `server/test` | Server tests, with a stand-in OpenID Connect provider |
+| `src/suite-layer.js` | The layer of other apps' deadlines in the browser |
+| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions and the person's provider tokens, the data API, backups, the suite endpoints (summary, feed, agenda and demo data) and the layer of other apps' deadlines. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
+| `server/test` | Server tests, with a stand-in OpenID Connect provider and stand-in suite apps |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
 
 ## Security

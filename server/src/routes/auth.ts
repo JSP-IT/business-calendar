@@ -2,7 +2,7 @@
 // and the client goes there by itself (ssoAuto) except right after signing out and within the loop guard.
 import type { FastifyInstance } from 'fastify';
 import { flagCookie, parseCookies, sessionCookie, type ServerContext } from '../http.ts';
-import { deleteSession, SESSION_COOKIE, sessionIdToken } from '../auth/sessions.ts';
+import { deleteSession, SESSION_COOKIE, sessionIdToken, sessionKey } from '../auth/sessions.ts';
 
 const COOKIE_PREFIX = SESSION_COOKIE.split('_')[0];
 /** Set when the web client is sent to single sign-on by itself. While it lasts, the client waits for a click (loop guard). */
@@ -25,6 +25,7 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ServerContex
       user: req.user,
       sso: { providerName: ctx.oidc.settings.providerName },
       suiteUrl: config.suiteUrl,
+      suiteLayer: config.suiteAgendaUrls.length > 0,
       ssoAuto,
       signedOut,
     };
@@ -35,7 +36,9 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ServerContex
     let idToken = '';
     if (req.sessionToken) {
       idToken = sessionIdToken(ctx.db, req.sessionToken);
+      // The person's provider tokens go with the session row.
       deleteSession(ctx.db, req.sessionToken);
+      ctx.suite?.cache.forget(sessionKey(req.sessionToken));
     }
     // The provider returns to the app's start page; the client shows a notice there instead of signing in again.
     reply.header('Set-Cookie', [sessionCookie('', config, 0), flagCookie(SIGNED_OUT_COOKIE, '1', config, 600)]);

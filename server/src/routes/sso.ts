@@ -1,4 +1,4 @@
-// Single sign-on and the JSP Business Suite endpoints: summary, feed, agenda and demo data (integration contract
+// Single sign-on and the JSP-IT Business Suite endpoints: summary, feed, agenda and demo data (integration contract
 // version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -76,7 +76,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       req.log.info({ error: params.get('error') }, 'single sign-on refused by the provider');
       return errorPage(req, reply, 400, 'failed', cookies);
     }
-    let result: { identity: Identity; idToken: string };
+    let result: Awaited<ReturnType<typeof oidc.finish>>;
     try {
       result = await oidc.finish(query, pending);
     } catch (err) {
@@ -91,12 +91,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       return errorPage(req, reply, 403, link.reason, cookies);
     }
     const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken);
+    // Kept in the session (sealed) for calls to other apps of the suite; never sent to the browser.
+    ctx.suite?.tokens.keep(token, result.tokens);
     cookies.push(sessionCookie(token, ctx.config, maxAge));
     return reply.header('Set-Cookie', cookies).header('Cache-Control', 'no-store').redirect(pending.next, 303);
   });
 
   /**
-   * The person behind a JSP Business Suite request, from the provider's bearer access token: linked like at sign-in,
+   * The person behind a JSP-IT Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
   const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; role: Role } | null> => {
@@ -137,14 +139,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     return person;
   };
 
-  /** Numbers for the JSP Business Suite dashboard, for a bearer access token of the provider. */
+  /** Numbers for the JSP-IT Business Suite dashboard, for a bearer access token of the provider. */
   app.get('/api/suite/summary', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     return { contract: 1, app: APP_ID, items: suiteSummaryItems(ctx.records.plan(), ctx.today(), person.lang, publicUrl) };
   });
 
-  /** The day for the JSP Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
+  /** The day for the JSP-IT Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
   app.get('/api/suite/feed', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
@@ -155,7 +157,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
   });
 
   /**
-   * Every day from `from` to `to` (at most 92 days) for JSP Business Suite: the same agenda items as the feed, with
+   * Every day from `from` to `to` (at most 92 days) for JSP-IT Business Suite: the same agenda items as the feed, with
    * the same ids for the same activity on the same day, so clients can merge them.
    */
   app.get('/api/suite/agenda', async (req, reply) => {
@@ -166,7 +168,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range) };
   });
 
-  // Demo data for JSP Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
+  // Demo data for JSP-IT Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
   // the admin role. A body the suite may send with POST or DELETE is not used.
   await app.register(async (scope) => {
     scope.removeContentTypeParser('application/json');

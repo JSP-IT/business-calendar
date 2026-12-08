@@ -122,7 +122,7 @@ describe('single sign-on', () => {
     const status = (await client.get('/api/auth/status')).json();
     expect(status).toMatchObject({
       user: { email: 'new.person@example.com', name: 'Test sub-new', role: 'editor' },
-      sso: { providerName: 'JSP Business Suite' },
+      sso: { providerName: 'JSP-IT Business Suite' },
       suiteUrl: 'https://suite.example.test',
       ssoAuto: false,
       signedOut: false,
@@ -248,7 +248,7 @@ describe('going straight to single sign-on', () => {
 
   it('tells the client to go to single sign-on, at most once a minute', async () => {
     const first = await status();
-    expect(first.json()).toMatchObject({ user: null, ssoAuto: true, signedOut: false, sso: { providerName: 'JSP Business Suite' } });
+    expect(first.json()).toMatchObject({ user: null, ssoAuto: true, signedOut: false, sso: { providerName: 'JSP-IT Business Suite' } });
     const guard = cookieOf(first.headers['set-cookie'], SSO_AUTO_COOKIE)!;
     expect(guard).toBe('bcal_sso_auto=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure');
     const again = await status(guard.split(';')[0]);
