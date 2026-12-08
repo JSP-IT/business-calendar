@@ -68,7 +68,8 @@ It works in two ways:
 - **Finnish and English** user interface, **light and dark themes** (or the device setting), desktop and phone
   layouts, keyboard-operable and labelled for screen readers.
 - **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
-  administrator roles, and the day's activities and numbers on the JSP Business Suite dashboard.
+  administrator roles, the day's activities and numbers on the JSP Business Suite dashboard, an agenda of any range
+  of days for the suite, and removable demo data.
 
 ## Screenshots
 
@@ -92,7 +93,7 @@ It works in two ways:
 **With Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.2
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.3
 ```
 
 or, from a clone of this repository, `docker compose up -d --build`.
@@ -100,7 +101,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.2.0.zip` from the
+**From a release:** download `business-calendar-v0.3.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -249,7 +250,7 @@ Then run the image with the settings, a volume for `/data` and HTTPS in front of
 ```yaml
 services:
   calendar:
-    image: ghcr.io/jsp-it/business-calendar:0.2
+    image: ghcr.io/jsp-it/business-calendar:0.3
     environment:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
@@ -317,14 +318,34 @@ The suite's dashboard asks the application, with the signed-in person's access t
 - **The day's feed** (`GET /api/suite/feed?date=YYYY-MM-DD&tz=<time zone>`): the activities planned on the day
   (all day, with the category and the responsible person; deadlines that are not done are highlighted), and the
   activities marked done during the day, up to now.
+- **The agenda** (`GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<time zone>`): the feed's planned
+  activities for every day of a range of at most 92 days, repeats included, sorted by day (at most 500). An
+  activity on a day has the same id as in that day's feed (`activity:<id>:<date>`), so the suite can merge them.
 
 Every role may see them. See the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
+**Demo data** (`/api/suite/demo`): the suite has a button for administrators that fills every application with
+example data and removes it again.
+
+- `POST /api/suite/demo?tz=<time zone>` (admin) adds the annual plan of an invented small company in the language of
+  `Accept-Language`: 24 activities (one-off and monthly or yearly, deadlines, done and overdue ones, some today and
+  in the coming days, one marked done earlier today), four invented people, and the person who pressed the button
+  as the responsible person of a share of them. It uses the plan's own categories and adds only the default
+  categories that are missing. An earlier demo is replaced, so there is always one set.
+- `DELETE /api/suite/demo` (admin) removes the demo data and nothing else. A real activity for a demo person keeps
+  no responsible person, and real activities and template items in a demo category move to the first real
+  category, as when they are deleted in the app.
+- `GET /api/suite/demo` (every role) tells whether demo data is there: `{"demo": {"present": true, "items": 34}}`.
+
+Every record the demo adds is marked as demo data in the database, so removing it never depends on names or
+content. The invented people are names in the plan only: they are no users and cannot sign in.
+
 ### API
 
 The browser uses a small JSON API. Every change needs the session cookie and the header
-`X-Requested-With: business-calendar`; answers are never cached.
+`X-Requested-With: business-calendar`; answers are never cached. The suite endpoints take the provider's bearer
+access token instead of the cookie and need no such header.
 
 | Request | Role | Purpose |
 |---|---|---|
@@ -335,7 +356,8 @@ The browser uses a small JSON API. Every change needs the session cookie and the
 | `PUT /api/<kind>/<id>` with `{data, version}` | editor | Saves a category, person, activity or template; 409 with the current record when someone else changed it first |
 | `DELETE /api/<kind>/<id>` | editor | Deletes one |
 | `GET /api/backup`, `POST /api/backup` | viewer, admin | Exports or imports a backup |
-| `GET /api/suite/summary`, `GET /api/suite/feed` | viewer (bearer token) | The suite dashboard |
+| `GET /api/suite/summary`, `GET /api/suite/feed`, `GET /api/suite/agenda` | viewer (bearer token) | The suite dashboard and agenda |
+| `GET /api/suite/demo`, `POST /api/suite/demo`, `DELETE /api/suite/demo` | viewer, admin, admin (bearer token) | Whether demo data is there; adding and removing it |
 | `GET /healthz` | – | Health check |
 
 ## Deployment
@@ -411,7 +433,7 @@ Project layout:
 | `src/session.js` | The mode, the signed-in person and their role |
 | `src/components`, `src/pages` | Vue user interface |
 | `src/i18n` | Finnish and English texts |
-| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions, the data API, backups and the suite dashboard endpoints. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
+| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions, the data API, backups and the suite endpoints (summary, feed, agenda and demo data). It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
 | `server/test` | Server tests, with a stand-in OpenID Connect provider |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
 

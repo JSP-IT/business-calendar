@@ -42,8 +42,10 @@ forgery problems and anything that lets a person read or change data their role 
   plan, admin imports backups). Every change needs the header `X-Requested-With: business-calendar`, which other
   sites cannot send, and every change is validated with the same code as a backup import: invalid data is refused
   and unknown fields are dropped. Changes are versioned, so a change made from an old copy is refused instead of
-  overwriting someone else's. API answers are never cached. The suite dashboard endpoints accept only the
-  provider's access tokens issued for this application.
+  overwriting someone else's. API answers are never cached. The suite endpoints accept only the provider's access
+  tokens issued for this application (never the session cookie, so they need no `X-Requested-With` header), and
+  adding or removing demo data needs the admin role. Demo records are marked in the database and removing them
+  deletes only marked records; the demo's invented people are not users and cannot sign in.
 - **Output:** all text is rendered through Vue templates, which escape it, and the PDF is drawn with pdf-lib as plain
   text. ESLint refuses raw HTML (`v-html`, `innerHTML`) in the source. A strict Content-Security-Policy (in
   [nginx.conf](nginx.conf) and sent by the server of the Docker image) allows scripts, styles, images and fonts only from the site itself,

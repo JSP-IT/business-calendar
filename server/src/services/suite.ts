@@ -1,4 +1,4 @@
-// The numbers and the "Today" feed this app gives the JSP Business Suite dashboard (integration contract version 1).
+// The numbers, the "Today" feed and the agenda this app gives JSP Business Suite (integration contract version 1).
 // Occurrences come from the app's own recurrence code (src/domain/recurrence.js, shared with the web client), so the
 // dashboard counts exactly what the calendar shows. Everyone with a role in the app sees the whole plan, so the
 // answers are the same for every role.
@@ -37,8 +37,18 @@ export interface FeedDay {
   tz: string;
 }
 
+/** A range of days for the agenda: from and to inclusive, in the IANA time zone that defines them. */
+export interface AgendaRange {
+  from: string;
+  to: string;
+  tz: string;
+}
+
 /** At most this many items in a feed answer. */
 export const MAX_FEED_ITEMS = 50;
+/** At most this many items in an agenda answer, and at most this many days in its range. */
+export const MAX_AGENDA_ITEMS = 500;
+export const MAX_AGENDA_DAYS = 92;
 /** The summary's window of upcoming activities, in days after today. */
 export const UPCOMING_DAYS = 7;
 /** Overdue activities are counted up to a year back, like the calendar's "Needs attention" list. */
@@ -116,48 +126,80 @@ export function suiteSummaryItems(plan: Plan, today: string, lang: Lang, publicU
   ];
 }
 
-/** A feed id part from a record id: record ids may have capital letters, feed ids may not. */
-function feedId(id: string): string {
-  return /^[a-z0-9_-]{1,64}$/.test(id) ? id : `x${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
+/** A feed id part from a record id: record ids may have capital letters, feed ids may not, and ids are short. */
+function feedId(id: string, max = 64): string {
+  return id.length <= max && /^[a-z0-9_-]+$/.test(id) ? id : `x${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
+}
+
+interface Ranked {
+  at: number;
+  rank: number;
+  title: string;
+  item: FeedItem;
+}
+
+/** The category and the responsible person of an activity. */
+function describer(plan: Plan): (a: Activity) => string[] {
+  const category = new Map(plan.categories.map((c) => [c.id, c.name]));
+  const person = new Map(plan.persons.map((p) => [p.id, p.name]));
+  return (a) => [category.get(a.categoryId) ?? '', person.get(a.personId) ?? ''].filter(Boolean);
 }
 
 /**
- * The day in the calendar:
- *
- * - agenda: every activity that occurs on the date, all day; a deadline that is not done yet is a warning, a done
- *   occurrence is good. The detail names the category and the responsible person.
- * - activity: occurrences marked done during the day, up to now (good).
+ * Every occurrence between two dates (inclusive), all day at the start of its day in the zone; a deadline that is not
+ * done yet is a warning, a done occurrence is good. The detail names the category and the responsible person. The
+ * feed and the agenda share these items, so an occurrence has the same id in both: the activity and the date.
  */
-export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: FeedDay, now: Date): FeedItem[] {
+function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange): Ranked[] {
   const l = labels[lang];
   const url = calendarUrl(publicUrl);
-  const category = new Map(plan.categories.map((c) => [c.id, c.name]));
-  const person = new Map(plan.persons.map((p) => [p.id, p.name]));
-  const who = (a: Activity) => [category.get(a.categoryId) ?? '', person.get(a.personId) ?? ''].filter(Boolean);
-
-  const start = startOfDayInZone(day.date, day.tz);
-  const end = Math.min(startOfDayInZone(addDays(day.date, 1), day.tz), now.getTime() + 1);
-  const ranked: { at: number; rank: number; title: string; item: FeedItem }[] = [];
-
-  for (const o of expand(plan.activities, day.date, day.date)) {
+  const who = describer(plan);
+  const starts = new Map<string, number>();
+  const startOf = (date: string) => {
+    let start = starts.get(date);
+    if (start === undefined) {
+      start = startOfDayInZone(date, range.tz);
+      starts.set(date, start);
+    }
+    return start;
+  };
+  return expand(plan.activities, range.from, range.to).map((o) => {
     const a = o.activity as Activity;
+    const start = startOf(o.date);
     const detail = [...who(a), ...(o.done ? [l.isDone] : [])].join(' · ');
-    ranked.push({
+    return {
       at: start,
       rank: a.deadline && !o.done ? 0 : 1,
       title: a.title,
       item: {
-        id: `activity:${feedId(a.id)}`,
+        // "activity:" + id + ":" + date stays within the 80 characters of a feed id.
+        id: `activity:${feedId(a.id, 60)}:${o.date}`,
         kind: 'agenda',
-        time: formatInZone(start, day.tz),
+        time: formatInZone(start, range.tz),
         allDay: true,
         title: clip(fill(a.deadline ? l.deadline : l.activity, { title: a.title }), 160),
         ...(detail ? { detail: clip(detail, 200) } : {}),
         tone: o.done ? 'good' : a.deadline ? 'warning' : 'neutral',
         url,
       },
-    });
-  }
+    };
+  });
+}
+
+/**
+ * The day in the calendar:
+ *
+ * - agenda: every activity that occurs on the date (see agendaEntries).
+ * - activity: occurrences marked done during the day, up to now (good).
+ */
+export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: FeedDay, now: Date): FeedItem[] {
+  const l = labels[lang];
+  const url = calendarUrl(publicUrl);
+  const who = describer(plan);
+
+  const start = startOfDayInZone(day.date, day.tz);
+  const end = Math.min(startOfDayInZone(addDays(day.date, 1), day.tz), now.getTime() + 1);
+  const ranked = agendaEntries(plan, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz });
 
   for (const a of plan.activities) {
     for (const [date, stamp] of Object.entries(a.done)) {
@@ -185,5 +227,13 @@ export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: F
   return ranked
     .sort((a, b) => a.at - b.at || a.rank - b.rank || a.title.localeCompare(b.title))
     .slice(0, MAX_FEED_ITEMS)
+    .map((r) => r.item);
+}
+
+/** The agenda items of every day of a range, as in the feed, sorted by time and id; at most MAX_AGENDA_ITEMS. */
+export function suiteAgendaItems(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange): FeedItem[] {
+  return agendaEntries(plan, lang, publicUrl, range)
+    .sort((a, b) => a.at - b.at || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0))
+    .slice(0, MAX_AGENDA_ITEMS)
     .map((r) => r.item);
 }

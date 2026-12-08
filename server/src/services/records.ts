@@ -206,9 +206,10 @@ export class RecordStore {
 
   /**
    * Creates (version 0) or changes a record. The version must be the stored one; otherwise nothing changes and
-   * VersionConflictError carries the current record (null when it has been deleted).
+   * VersionConflictError carries the current record (null when it has been deleted). `demo` marks a new record as
+   * demo data; a change keeps the mark the record has.
    */
-  put(kind: Kind, id: string, data: unknown, version: number, userId: number | null): { data: unknown; version: number } {
+  put(kind: Kind, id: string, data: unknown, version: number, userId: number | null, options: { demo?: boolean } = {}): { data: unknown; version: number } {
     return transaction(this.db, () => {
       const valid = this.validate(kind, id, data);
       const current = this.get(kind, id);
@@ -225,8 +226,8 @@ export class RecordStore {
       }
       if (this.count(kind) >= LIMITS[kind]) throw new RecordRuleError('limit', `At most ${LIMITS[kind]} ${kind}`);
       this.db
-        .prepare('INSERT INTO records (kind, id, data, version, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 1, ?, ?, ?, ?)')
-        .run(kind, id, json, ts, userId, ts, userId);
+        .prepare('INSERT INTO records (kind, id, data, version, created_at, created_by, updated_at, updated_by, demo) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)')
+        .run(kind, id, json, ts, userId, ts, userId, options.demo ? 1 : 0);
       return { data: valid, version: 1 };
     });
   }
@@ -274,25 +275,81 @@ export class RecordStore {
 
   /**
    * Replaces the whole plan with validated backup data in one transaction. A record that existed before gets a
-   * higher version than it had, so a change made from the old data is refused.
+   * higher version than it had, so a change made from the old data is refused. It also keeps its demo mark, so demo
+   * data that comes back from a backup can still be removed.
    */
   replaceAll(plan: Plan, userId: number | null): void {
     transaction(this.db, () => {
       const old = new Map(
-        (this.db.prepare('SELECT kind, id, version FROM records').all() as { kind: string; id: string; version: number }[]).map((r) => [
-          `${r.kind}:${r.id}`,
-          r.version,
-        ]),
+        (this.db.prepare('SELECT kind, id, version, demo FROM records').all() as { kind: string; id: string; version: number; demo: number }[]).map(
+          (r) => [`${r.kind}:${r.id}`, r],
+        ),
       );
       this.db.prepare('DELETE FROM records').run();
       const ts = this.now().toISOString();
       const insert = this.db.prepare(
-        'INSERT INTO records (kind, id, data, version, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO records (kind, id, data, version, created_at, created_by, updated_at, updated_by, demo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       for (const kind of KINDS) {
         for (const item of plan[kind] as { id: string }[]) {
-          insert.run(kind, item.id, JSON.stringify(item), (old.get(`${kind}:${item.id}`) ?? 0) + 1, ts, userId, ts, userId);
+          const before = old.get(`${kind}:${item.id}`);
+          insert.run(kind, item.id, JSON.stringify(item), (before?.version ?? 0) + 1, ts, userId, ts, userId, before?.demo ?? 0);
         }
+      }
+    });
+  }
+
+  /** The number of records that are demo data. */
+  demoCount(): number {
+    return (this.db.prepare('SELECT COUNT(*) AS n FROM records WHERE demo = 1').get() as { n: number }).n;
+  }
+
+  private demoIds(kind: Kind): string[] {
+    return (this.db.prepare('SELECT id FROM records WHERE kind = ? AND demo = 1 ORDER BY rowid').all(kind) as { id: string }[]).map((r) => r.id);
+  }
+
+  /**
+   * Removes every demo record and nothing else, in one transaction. What real records refer to is handled as when the
+   * thing is deleted in the app: activities of a demo person stay without a responsible person, and activities and
+   * template items in a demo category move to the first real category. When there is no real category, a demo
+   * category that real records use is kept and becomes a real one, as every activity needs a category.
+   */
+  removeDemo(userId: number | null): void {
+    transaction(this.db, () => {
+      // Nothing refers to activities and templates.
+      this.db.prepare("DELETE FROM records WHERE demo = 1 AND kind IN ('activities', 'templates')").run();
+      for (const id of this.demoIds('persons')) this.delete('persons', id, userId);
+
+      const demoCategories = this.demoIds('categories');
+      if (demoCategories.length === 0) return;
+      const target = this.db.prepare("SELECT id FROM records WHERE kind = 'categories' AND demo = 0 ORDER BY rowid LIMIT 1").get() as
+        | { id: string }
+        | undefined;
+      const ts = this.now().toISOString();
+      const update = this.db.prepare('UPDATE records SET data = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE kind = ? AND id = ?');
+      for (const id of demoCategories) {
+        const activities = this.db
+          .prepare("SELECT id, data FROM records WHERE kind = 'activities' AND json_extract(data, '$.categoryId') = ?")
+          .all(id) as { id: string; data: string }[];
+        const templates = this.db
+          .prepare(
+            "SELECT id, data FROM records WHERE kind = 'templates' AND EXISTS (SELECT 1 FROM json_each(data, '$.items') WHERE json_extract(value, '$.categoryId') = ?)",
+          )
+          .all(id) as { id: string; data: string }[];
+        if (!target && (activities.length || templates.length)) {
+          this.db.prepare("UPDATE records SET demo = 0 WHERE kind = 'categories' AND id = ?").run(id);
+          continue;
+        }
+        for (const row of activities) {
+          const activity = JSON.parse(row.data) as Activity;
+          update.run(JSON.stringify({ ...activity, categoryId: target!.id, updatedAt: ts }), ts, userId, 'activities', row.id);
+        }
+        for (const row of templates) {
+          const template = JSON.parse(row.data) as Template;
+          const items = template.items.map((item) => (item.categoryId === id ? { ...item, categoryId: target!.id } : item));
+          update.run(JSON.stringify({ ...template, items }), ts, userId, 'templates', row.id);
+        }
+        this.db.prepare("DELETE FROM records WHERE kind = 'categories' AND id = ?").run(id);
       }
     });
   }
