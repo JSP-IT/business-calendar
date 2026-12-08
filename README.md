@@ -71,8 +71,8 @@ It works in two ways:
   layouts, keyboard-operable and labelled for screen readers.
 - **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
   administrator roles, the day's activities and numbers on the JSP-IT Business Suite dashboard, an agenda of any range
-  of days for the suite, removable demo data, and the **other apps' deadlines** of the suite as a read-only layer
-  on the calendar.
+  of days for the suite, removable demo data, the **other apps' deadlines** of the suite as a read-only layer
+  on the calendar, and the suite's export and import for moving the plan to another installation.
 
 ## Screenshots
 
@@ -96,7 +96,7 @@ It works in two ways:
 **With Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.4
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.5
 ```
 
 or, from a clone of this repository, `docker compose up -d --build`.
@@ -104,7 +104,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.4.1.zip` from the
+**From a release:** download `business-calendar-v0.5.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -255,7 +255,7 @@ Then run the image with the settings, a volume for `/data` and HTTPS in front of
 ```yaml
 services:
   calendar:
-    image: ghcr.io/jsp-it/business-calendar:0.4
+    image: ghcr.io/jsp-it/business-calendar:0.5
     environment:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
@@ -349,6 +349,65 @@ example data and removes it again.
 Every record the demo adds is marked as demo data in the database, so removing it never depends on names or
 content. The invented people are names in the plan only: they are no users and cannot sign in.
 
+### Moving to another suite installation
+
+JSP-IT Business Suite moves all its apps' data from one installation to another (for example from a hosted suite to
+the organisation's own server) with one export and one import, which the suite's dashboard runs for every app. The
+calendar takes part with the shared plan and its users; see the
+[suite's README](https://github.com/JSP-IT/jsp-business-suite#readme). In local mode there is nothing on the server
+to move: use a backup file instead.
+
+- `GET /api/suite/export` (admin) gives the export document: the whole own plan, without demo data and without
+  anything about sign-in (no subjects, roles or sessions). An own activity of a demo person has no responsible
+  person in it, and records in a demo category are in the first real category, as after removing the demo.
+- `GET /api/suite/import` (admin) tells whether the calendar can take an import: `empty` is true when it has no own
+  people, activities or templates (categories, users and demo data do not count), `blocking` counts what it has,
+  `demo` tells whether demo data is there and `importedFrom` is the id of the export imported last.
+- `POST /api/suite/import` (admin) with `{"contract": 1, "exportId": "<uuid>", "document": {...}, "urlRewrites": [...]}`
+  (up to 64 MB) imports a document into an empty calendar in one transaction: it refuses a calendar that is not
+  empty (409 `not_empty` with the counts), an unknown format or a newer version (400 `unsupported_format`) and any
+  invalid value or broken reference (400 `invalid_document` with the place in `detail`) before anything is written.
+  It removes the demo data as `DELETE /api/suite/demo` does, replaces the categories, and stores every record with
+  its own id, so links to them keep working. The plan stores no addresses of other apps, so `urlRewrites` changes
+  nothing here. It sends nothing to anyone.
+- **People** are matched by email address, without regard to case: the administrator who runs the import, and
+  anyone who has already signed in, keep their user. Everyone else gets a user with that email address and name,
+  deactivated if they were, with the lowest role (viewer) and no sign-in: single sign-on links them at their first
+  sign-in, by their verified email address, and gives them their role.
+
+The export document's `data` is the [backup format](#backups-and-moving-a-plan-to-the-server) without the personal
+settings, and every record also names the users who created and last changed it:
+
+```json
+{
+  "contract": 1,
+  "app": "business-calendar",
+  "format": "business-calendar-suite-export",
+  "formatVersion": 1,
+  "appVersion": "0.5.0",
+  "exportedAt": "2026-12-08T10:15:00.000Z",
+  "users": [{ "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": {} }],
+  "data": {
+    "format": "business-calendar-backup",
+    "version": 1,
+    "categories": [{ "id": "finance", "name": "Financial administration", "color": "#2563eb", "createdBy": "u1", "updatedBy": "u1" }],
+    "persons": [{ "id": "p1", "name": "Aino Virtanen", "createdBy": "u1", "updatedBy": "u1" }],
+    "activities": [{ "id": "vat", "title": "VAT return", "...": "as in a backup", "createdBy": "u1", "updatedBy": null }],
+    "templates": []
+  },
+  "counts": { "categories": 1, "persons": 1, "activities": 1, "templates": 0 }
+}
+```
+
+- `users`: every user of the calendar, with a `ref` (`u` and the local id) that `createdBy` and `updatedBy` use,
+  the email address in lower case, the name and whether the user is active. `prefs` is always empty: the personal
+  settings stay in each browser. `createdBy` and `updatedBy` are `null` when nobody is known.
+- The records are in the order they were stored, which is the order the app shows them in; the same plan always
+  gives the same document apart from `exportedAt`. Their versions are not exported: imported records start again
+  at version 1.
+- `counts` gives the number of records of each kind. The import validates `data` with the same code as a backup
+  import, so anything a backup may not hold is refused.
+
 ### Other apps' deadlines
 
 With `SUITE_AGENDA_URLS`, the calendar shows what is due in the other apps of JSP-IT Business Suite (checklists,
@@ -436,6 +495,7 @@ access token instead of the cookie and need no such header.
 | `GET /api/suite-layer?from=&to=` | viewer | Other apps' deadlines for the range shown (with `SUITE_AGENDA_URLS` only) |
 | `GET /api/suite/summary`, `GET /api/suite/feed`, `GET /api/suite/agenda` | viewer (bearer token) | The suite dashboard and agenda |
 | `GET /api/suite/demo`, `POST /api/suite/demo`, `DELETE /api/suite/demo` | viewer, admin, admin (bearer token) | Whether demo data is there; adding and removing it |
+| `GET /api/suite/export`, `GET /api/suite/import`, `POST /api/suite/import` | admin (bearer token) | Moving the plan to another suite installation |
 | `GET /healthz` | – | Health check |
 
 ## Deployment
@@ -512,7 +572,7 @@ Project layout:
 | `src/components`, `src/pages` | Vue user interface |
 | `src/i18n` | Finnish and English texts |
 | `src/suite-layer.js` | The layer of other apps' deadlines in the browser |
-| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions and the person's provider tokens, the data API, backups, the suite endpoints (summary, feed, agenda and demo data) and the layer of other apps' deadlines. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
+| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions and the person's provider tokens, the data API, backups, the suite endpoints (summary, feed, agenda, demo data, export and import) and the layer of other apps' deadlines. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
 | `server/test` | Server tests, with a stand-in OpenID Connect provider and stand-in suite apps |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
 

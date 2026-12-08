@@ -1,5 +1,5 @@
-// Single sign-on and the JSP-IT Business Suite endpoints: summary, feed, agenda and demo data (integration contract
-// version 1).
+// Single sign-on and the JSP-IT Business Suite endpoints: summary, feed, agenda, demo data, and the export and import
+// that move the plan to another installation (integration contract version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { APP_ID } from '../config.ts';
@@ -10,6 +10,7 @@ import { createSession, ROLES, SESSION_COOKIE, type Role } from '../auth/session
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type Lang, type SsoError } from '../auth/sso-messages.ts';
 import { formatInZone, serverTimeZone } from '../services/dates.ts';
 import { addDemo } from '../services/demo.ts';
+import { blockingCounts, EXPORT_FORMAT, EXPORT_FORMAT_VERSION, exportDocument, ImportError, importDocument, importedFrom, readImport } from '../services/suite-export.ts';
 import { suiteAgendaItems, suiteFeedItems, suiteSummaryItems } from '../services/suite.ts';
 import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery } from '../validation.ts';
 
@@ -20,6 +21,9 @@ import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery } from '../validation.
 export const OIDC_COOKIE = `${SESSION_COOKIE.split('_')[0]}_oidc`;
 
 export const APP_NAMES: Record<Lang, string> = { en: 'Business Calendar', fi: 'Vuosikello' };
+
+/** The largest import request: the export document of a full plan with room to spare. */
+export const IMPORT_BODY_LIMIT = 64 * 1024 * 1024;
 
 function oidcCookie(value: string, secure: boolean, maxAgeSeconds: number): string {
   const attrs = [`${OIDC_COOKIE}=${value}`, 'Path=/auth/oidc', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSeconds}`];
@@ -203,5 +207,45 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       ctx.records.removeDemo(person.userId);
       return answer();
     });
+  });
+
+  // Moving to another JSP-IT Business Suite installation: the whole own plan out, and into an empty calendar. Admins
+  // only. The person is checked before the (possibly large) body of an import is read.
+  const admins = new WeakMap<FastifyRequest, { userId: number }>();
+  const adminFirst = async (req: FastifyRequest, reply: FastifyReply) => {
+    const person = await suiteAdmin(req, reply);
+    if (!person) return reply;
+    admins.set(req, person);
+  };
+
+  /** The export document: every own record (no demo data) and every user, as JSON. */
+  app.get('/api/suite/export', { onRequest: adminFirst }, async () => exportDocument(ctx.db, ctx.now()));
+
+  /** Whether the calendar is empty enough for an import, and the export it was imported from last. */
+  app.get('/api/suite/import', { onRequest: adminFirst }, async () => {
+    const blocking = blockingCounts(ctx.db);
+    return {
+      contract: 1,
+      app: APP_ID,
+      empty: Object.keys(blocking).length === 0,
+      blocking,
+      demo: ctx.records.demoCount() > 0,
+      accepts: [{ format: EXPORT_FORMAT, formatVersions: [EXPORT_FORMAT_VERSION] }],
+      importedFrom: importedFrom(ctx.db),
+    };
+  });
+
+  /** Imports an export document into an empty calendar, all or nothing. */
+  app.post('/api/suite/import', { onRequest: adminFirst, bodyLimit: IMPORT_BODY_LIMIT }, async (req, reply) => {
+    const person = admins.get(req)!;
+    try {
+      // Refused early when not empty, then everything is checked before anything is written.
+      const blocking = blockingCounts(ctx.db);
+      if (Object.keys(blocking).length) throw new ImportError(409, { error: 'not_empty', blocking });
+      return importDocument(ctx.db, ctx.records, readImport(req.body), person.userId, ctx.now());
+    } catch (err) {
+      if (err instanceof ImportError) return reply.status(err.status).send(err.body);
+      throw err;
+    }
   });
 }

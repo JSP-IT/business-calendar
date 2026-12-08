@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKUP_FORMAT, BackupError, backupFileName, createBackup, parseBackup } from '../src/io/backup.js';
+import { BACKUP_FORMAT, BackupError, backupFileName, createBackup, parseBackup, readPlan } from '../src/io/backup.js';
 import { initialData, newActivity, sampleData } from '../src/domain/defaults.js';
 
 function valid() {
@@ -46,6 +46,17 @@ describe('backups', () => {
     const data = parseBackup(JSON.stringify(b));
     expect(data.activities[0]).not.toHaveProperty('extra');
     expect(data.settings).not.toHaveProperty('extra');
+  });
+
+  it('reads the plan alone, which may have no category only when asked', () => {
+    const backup = valid();
+    const { settings, ...plan } = parseBackup(JSON.stringify(backup));
+    expect(settings.language).toBe('en');
+    expect(readPlan(backup)).toEqual(plan);
+    const empty = { categories: [], persons: [{ id: 'p1', name: 'Aino' }], activities: [], templates: [] };
+    expect(codeOf(() => readPlan(empty))).toBe('invalid:categories');
+    expect(readPlan(empty, { requireCategory: false })).toEqual(empty);
+    expect(codeOf(() => readPlan({ ...empty, activities: backup.activities.slice(0, 1) }, { requireCategory: false }))).toBe('invalid:activities[0].categoryId');
   });
 
   it('refuses files that are not backups', () => {

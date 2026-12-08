@@ -192,8 +192,17 @@ export function parseBackup(text) {
   if (json.version > BACKUP_VERSION) throw new BackupError('newerVersion');
 
   const settings = readSettings(json.settings, 'settings');
+  return { settings, ...readPlan(json) };
+}
+
+/**
+ * The shared plan of a parsed backup (categories, people, activities and own templates), validated as in parseBackup.
+ * A backup always has a category; the plan of a server nobody has opened yet (`requireCategory: false`) may have
+ * none. Throws BackupError.
+ */
+export function readPlan(json, { requireCategory = true } = {}) {
   const categories = array(json, 'categories', '', LIMITS.categories).map((c, i) => readCategory(c, `categories[${i}]`));
-  if (categories.length === 0) fail('categories');
+  if (requireCategory && categories.length === 0) fail('categories');
   const persons = array(json, 'persons', '', LIMITS.persons).map((p, i) => readPerson(p, `persons[${i}]`));
   unique(categories, 'categories');
   unique(persons, 'persons');
@@ -203,5 +212,5 @@ export function parseBackup(text) {
   const templates = array(json, 'templates', '', LIMITS.templates).map((t, i) => readTemplate(t, `templates[${i}]`, categoryIds));
   unique(activities, 'activities');
   unique(templates, 'templates');
-  return { settings, categories, persons, activities, templates };
+  return { categories, persons, activities, templates };
 }
