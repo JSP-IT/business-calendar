@@ -275,7 +275,7 @@ describe('the layer of other apps’ deadlines', () => {
     expect(wrapper.find('.layer-toggle').text()).toBe('Muiden sovellusten määräajat');
     expect(asked.at(-1)).toEqual({ from: '2027-01-01', to: '2027-12-31', lang: 'fi' });
     expect(wrapper.find('.legend').text()).toContain('Toisen sovelluksen määräaika');
-    expect(wrapper.find('.wheel-layer-marker').attributes('aria-label')).toMatch(/^2 kohdetta muista sovelluksista 10\.6\.2027: /);
+    expect(wrapper.find('.wheel-layer-marker').attributes('aria-label')).toMatch(/^Muista sovelluksista 10\.6\.2027, kohteita 2: /);
   });
 
   it('is never saved, backed up or exported with the plan', async () => {

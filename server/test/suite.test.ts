@@ -110,7 +110,7 @@ describe('suite summary', () => {
       { id: 'this_year', label: 'Activities this year', value: 19, tone: 'neutral', url: `${PUBLIC_URL}/#/` },
     ]);
     const fi = (await call(t, '/api/suite/summary', token, 'fi')).json() as Summary;
-    expect(fi.items.map((i) => i.label)).toEqual(['Myöhässä olevat tehtävät', 'Erääntyy tänään', 'Erääntyy 7 päivän kuluessa', 'Tehtäviä tänä vuonna']);
+    expect(fi.items.map((i) => i.label)).toEqual(['Myöhässä olevat tehtävät', 'Erääntyy tänään', 'Erääntyy 7 päivän sisällä', 'Tehtäviä tänä vuonna']);
     // Every role sees the whole plan, so the numbers are the same for an admin.
     const admin = (await call(t, '/api/suite/summary', await provider.sign(person('sub-a', 'a@example.com', CLIENT_ID, 'admin')))).json() as Summary;
     expect(admin.items.map((i) => i.value)).toEqual([5, 1, 2, 19]);

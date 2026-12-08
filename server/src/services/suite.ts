@@ -69,7 +69,7 @@ const labels = {
   fi: {
     overdue: 'Myöhässä olevat tehtävät',
     due_today: 'Erääntyy tänään',
-    upcoming: `Erääntyy ${UPCOMING_DAYS} päivän kuluessa`,
+    upcoming: `Erääntyy ${UPCOMING_DAYS} päivän sisällä`,
     this_year: 'Tehtäviä tänä vuonna',
     deadline: 'Määräpäivä: {title}',
     activity: 'Tehtävä: {title}',
