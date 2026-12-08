@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
+### Changed
+
+- Clearer Finnish: the JSP-IT Business Suite dashboard's number says "Erääntyy 7 päivän sisällä", as in the other apps, and the screen reader text of the other apps' markers on the planning wheel reads "Muista sovelluksista 10.6.2027, kohteita 2" (before, one item was read as "1 kohdetta").
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
@@ -97,7 +103,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/JSP-IT/business-calendar/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JSP-IT/business-calendar/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/business-calendar/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/business-calendar/compare/v0.1.2...v0.2.0

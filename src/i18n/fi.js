@@ -238,7 +238,7 @@ export const fi = {
   'layer.signInLink': 'Kirjaudu uudelleen',
   'layer.unavailable': 'Ei tavoitettavissa juuri nyt: {apps}.',
   'layer.failed': 'Muiden sovellusten määräaikoja ei voitu hakea.',
-  'layer.day': '{count} kohdetta muista sovelluksista {date}',
+  'layer.day': 'Muista sovelluksista {date}, kohteita {count}',
   'layer.dayTitle': 'Muut sovellukset {date}',
   'layer.item': '{title}, {app}, {when}',
   'layer.open': 'Avaa sovelluksessa {app}',
