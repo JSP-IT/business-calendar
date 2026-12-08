@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.4.x | Yes |
-| < 0.4 | No |
+| 0.5.x | Yes |
+| < 0.5 | No |
 
 ## Scope
 
@@ -59,6 +59,12 @@ exposes the person's provider tokens or sends them anywhere else than the config
   tokens issued for this application (never the session cookie, so they need no `X-Requested-With` header), and
   adding or removing demo data needs the admin role. Demo records are marked in the database and removing them
   deletes only marked records; the demo's invented people are not users and cannot sign in.
+- **Moving to another suite installation (server mode):** the suite's export and import need the admin role and the
+  provider's access token; the person is checked before the body of an import is read. The export holds the plan
+  and each user's email address, name and whether they are active, never their provider subject, role, sessions or
+  tokens. An import is validated completely, with the backup import's code, before anything is written, and runs in
+  one transaction; it is refused when the calendar already has own data. Users it creates have no sign-in and the
+  lowest role until single sign-on links them by their verified email address.
 - **Output:** all text is rendered through Vue templates, which escape it, and the PDF is drawn with pdf-lib as plain
   text. ESLint refuses raw HTML (`v-html`, `innerHTML`) in the source. A strict Content-Security-Policy (in
   [nginx.conf](nginx.conf) and sent by the server of the Docker image) allows scripts, styles, images and fonts only from the site itself,
