@@ -33,6 +33,11 @@ export interface Config {
   oidc: OidcConfig | null;
   /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
+  /**
+   * Internal base URLs of the other apps whose agenda the calendar shows as a layer (SUITE_AGENDA_URLS), without
+   * trailing slashes. Empty hides the layer; it is also off in local mode.
+   */
+  suiteAgendaUrls: string[];
 }
 
 export interface OidcConfig {
@@ -81,6 +86,37 @@ function baseUrl(name: string, value: string | undefined, errors: string[]): str
   return v;
 }
 
+/** At most this many apps in SUITE_AGENDA_URLS. */
+export const MAX_SUITE_AGENDA_URLS = 20;
+
+/**
+ * SUITE_AGENDA_URLS: comma-separated http(s) base URLs, trailing slashes allowed. Duplicates are dropped, and so is a
+ * URL that points to the calendar itself (the host and path of PUBLIC_URL, or a host named business-calendar), since
+ * the suite may hand every app the same list.
+ */
+function agendaUrls(value: string | undefined, publicUrl: string | null, errors: string[]): string[] {
+  const own = publicUrl ? new URL(publicUrl) : null;
+  const out: string[] = [];
+  for (const part of (value ?? '').split(',')) {
+    if (!part.trim()) continue;
+    const url = baseUrl('SUITE_AGENDA_URLS', part, errors);
+    if (!url) continue;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    const path = parsed.pathname.replace(/\/+$/, '');
+    const self =
+      parsed.hostname.split('.')[0] === APP_ID ||
+      (own !== null && parsed.hostname === own.hostname && path === own.pathname.replace(/\/+$/, ''));
+    if (!self && !out.includes(url)) out.push(url);
+  }
+  if (out.length > MAX_SUITE_AGENDA_URLS) errors.push(`SUITE_AGENDA_URLS may list at most ${MAX_SUITE_AGENDA_URLS} apps`);
+  return out;
+}
+
 /** A secret from NAME, or from the file named by NAME_FILE. */
 function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string {
   const direct = env[name]?.trim();
@@ -99,12 +135,13 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
  * Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). Server mode has no password
  * sign-in at all, so it cannot start without a complete single sign-on configuration.
  */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl'> {
+function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteAgendaUrls'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
   const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
+  const agenda = agendaUrls(env.SUITE_AGENDA_URLS, publicUrl, errors);
   let oidc: OidcConfig | null = null;
   if (issuer) {
     if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
@@ -119,7 +156,8 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'o
     };
   }
   if (errors.length) throw new Error(`Invalid configuration: ${errors.join('; ')}`);
-  return { mode: oidc ? 'server' : 'local', publicUrl, oidc, suiteUrl };
+  // Calls to other apps use the signed-in person's token: without single sign-on there is none.
+  return { mode: oidc ? 'server' : 'local', publicUrl, oidc, suiteUrl, suiteAgendaUrls: oidc ? agenda : [] };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

@@ -13,6 +13,10 @@ import { InvalidRecordError, RecordRuleError, RecordStore, VersionConflictError 
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerDataRoutes } from './routes/data.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
+import { LayerCache, registerSuiteLayerRoutes } from './routes/suite-layer.ts';
+import { SessionTokens } from './auth/tokens.ts';
+import { serverTimeZone } from './services/dates.ts';
+import { SuiteLayer } from './services/suite-layer.ts';
 
 export interface AppDeps {
   config: Config;
@@ -21,6 +25,8 @@ export interface AppDeps {
   /** Injected clock, so tests can control "today". */
   now?: () => Date;
   logger?: boolean | object;
+  /** Time allowed for each call to another app of the suite (default 5 seconds); tests make it short. */
+  suiteCallTimeoutMs?: number;
 }
 
 /**
@@ -93,18 +99,29 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   /** Tells the web client how to run. A static host has no such address, which also means local mode. */
   app.get('/api/config', async () =>
-    server ? { mode: 'server', providerName: config.oidc?.providerName ?? null, suiteUrl: config.suiteUrl } : { mode: 'local' },
+    server
+      ? { mode: 'server', providerName: config.oidc?.providerName ?? null, suiteUrl: config.suiteUrl, suiteLayer: config.suiteAgendaUrls.length > 0 }
+      : { mode: 'local' },
   );
 
   if (server) {
+    const oidc = new OidcClient(config.oidc!);
     const ctx: ServerContext = {
       config,
       db: db!,
       now,
       today: () => localDate(now()),
       records: new RecordStore(db!, now),
-      oidc: new OidcClient(config.oidc!),
+      oidc,
       pendingLogins: new PendingLogins(),
+      // The person's tokens are kept only when the calendar calls other apps with them.
+      suite: config.suiteAgendaUrls.length
+        ? {
+            layer: new SuiteLayer({ urls: config.suiteAgendaUrls, timeZone: serverTimeZone, timeoutMs: deps.suiteCallTimeoutMs }),
+            tokens: new SessionTokens(db!, oidc, config.oidc!.clientSecret, now),
+            cache: new LayerCache(() => now().getTime()),
+          }
+        : null,
     };
     const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
 
@@ -130,6 +147,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await registerAuthRoutes(app, ctx);
     await registerDataRoutes(app, ctx);
     await registerSsoRoutes(app, ctx);
+    await registerSuiteLayerRoutes(app, ctx);
   }
 
   app.all('/api/*', async () => {

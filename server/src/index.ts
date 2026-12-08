@@ -24,7 +24,10 @@ if (config.mode === 'server') {
 
 const app = await buildApp({ config, db, logger: { level: config.logLevel } });
 if (config.oidc) {
-  app.log.info({ issuer: config.oidc.issuer, clientId: config.oidc.clientId, database: config.databasePath }, 'server mode: single sign-on and a shared plan');
+  app.log.info(
+    { issuer: config.oidc.issuer, clientId: config.oidc.clientId, database: config.databasePath, suiteAgendaApps: config.suiteAgendaUrls.length },
+    'server mode: single sign-on and a shared plan',
+  );
 } else {
   app.log.info('local mode: the plan is stored in each browser');
 }

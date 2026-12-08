@@ -1,7 +1,8 @@
 <script setup>
-// The calendar: the planning wheel and the year, quarter and month views, filters, upcoming deadlines and exports.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { CalendarPlus, ChevronLeft, ChevronRight, FileDown, CalendarArrowDown } from '@lucide/vue';
+// The calendar: the planning wheel and the year, quarter and month views, filters, upcoming deadlines and exports. In
+// server mode with the suite's agendas, the other apps' deadlines can be shown on top as a read-only layer.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { CalendarPlus, ChevronLeft, ChevronRight, FileDown, CalendarArrowDown, LoaderCircle } from '@lucide/vue';
 import { daysInMonth, today as todayIso, toIso } from '../domain/dates.js';
 import { newActivity } from '../domain/defaults.js';
 import { emptyFilter, matchesActivity, occurrencesIn, progress, upcoming } from '../domain/plan.js';
@@ -9,12 +10,14 @@ import { writeCalendar } from '../io/ics.js';
 import { download, fileName } from '../files.js';
 import { language, months, monthsShort, t } from '../i18n/index.js';
 import { notify } from '../notify.js';
-import { canEdit } from '../session.js';
+import { canEdit, signInUrl } from '../session.js';
+import { createSuiteLayer } from '../suite-layer.js';
 import ActivityDialog from '../components/ActivityDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
 import MonthView from '../components/MonthView.vue';
 import PeriodList from '../components/PeriodList.vue';
 import PlanningWheel from '../components/PlanningWheel.vue';
+import SuiteItemDialog from '../components/SuiteItemDialog.vue';
 import UpcomingPanel from '../components/UpcomingPanel.vue';
 
 const props = defineProps({ store: { type: Object, required: true } });
@@ -50,6 +53,13 @@ const range = computed(() => {
 });
 
 const list = computed(() => occurrencesIn(state.activities, range.value.from, range.value.to, filter.value));
+
+// The layer of other apps' deadlines: only the range shown is asked, after the plan is drawn, and the answer is added
+// when it comes. It is never part of the plan, so saving, backups and exports never see it.
+const layer = createSuiteLayer();
+const layerDialog = ref(null);
+watch([range, () => layer.state.on, language], ([r]) => void layer.show(r.from, r.to, language.value), { immediate: true });
+const layerItems = computed(() => (layer.state.on ? layer.state.items.filter((i) => i.date >= range.value.from && i.date <= range.value.to) : []));
 const stats = computed(() => progress(state.activities, range.value.from, range.value.to, filter.value));
 const attention = computed(() => upcoming(state.activities, today.value, state.settings.upcomingDays, { ...filter.value, status: 'all' }));
 const quarterMonths = computed(() => [1, 2, 3].map((i) => (quarter.value - 1) * 3 + i));
@@ -231,7 +241,17 @@ function exportIcs() {
       </div>
     </div>
 
-    <FilterBar :filter="filter" :categories="state.categories" :persons="state.persons" @update="filter = $event" />
+    <FilterBar :filter="filter" :categories="state.categories" :persons="state.persons" @update="filter = $event">
+      <template v-if="layer.state.available">
+        <label class="inline-field layer-toggle">
+          <input type="checkbox" role="switch" :checked="layer.state.on" @change="layer.toggle($event.target.checked)" />
+          <span>{{ t('layer.toggle') }}</span>
+          <!-- Room is kept for the spinner, so nothing moves while the layer loads. -->
+          <LoaderCircle :size="14" class="layer-spinner" :class="{ on: layer.state.loading }" aria-hidden="true" />
+        </label>
+        <span class="visually-hidden" role="status">{{ layer.state.loading ? t('layer.loading') : '' }}</span>
+      </template>
+    </FilterBar>
 
     <div class="calendar-layout">
       <section id="calendar-view" class="calendar-main" role="tabpanel" :aria-labelledby="`view-${view}`">
@@ -239,6 +259,13 @@ function exportIcs() {
           <span>{{ t('calendar.progress', { done: stats.done, total: stats.total }) }}</span>
           <span class="progress-bar" aria-hidden="true"><span class="progress-fill" :style="{ width: stats.total ? `${(stats.done / stats.total) * 100}%` : '0%' }"></span></span>
         </p>
+        <div v-if="layer.state.on" class="layer-notes" aria-live="polite">
+          <p v-if="layer.state.signIn" class="layer-note">
+            {{ t('layer.signIn') }} <a :href="signInUrl()">{{ t('layer.signInLink') }}</a>
+          </p>
+          <p v-if="layer.state.unavailable.length" class="layer-note">{{ t('layer.unavailable', { apps: layer.state.unavailable.join(', ') }) }}</p>
+          <p v-if="layer.state.failed" class="layer-note">{{ t('layer.failed') }}</p>
+        </div>
         <div v-if="state.activities.length === 0" class="empty-state">
           <h2>{{ t('calendar.emptyTitle') }}</h2>
           <p v-if="!canEdit()">{{ t('calendar.emptyViewer') }}</p>
@@ -248,7 +275,7 @@ function exportIcs() {
             <button type="button" class="button" @click="create()">{{ t('activity.new') }}</button>
           </p>
         </div>
-        <template v-else>
+        <template v-if="state.activities.length > 0 || layerItems.length > 0">
           <PlanningWheel
             v-if="view === 'wheel'"
             :year="year"
@@ -256,9 +283,11 @@ function exportIcs() {
             :categories="visibleCategories"
             :today="today"
             :person-name="personName"
+            :layer="layerItems"
             @open="open"
             @month="showMonth"
             @quarter="showQuarter"
+            @layer="layerDialog = $event"
           />
           <PeriodList
             v-else-if="view === 'year' || view === 'quarter'"
@@ -269,16 +298,31 @@ function exportIcs() {
             :person-name="personName"
             :today="today"
             :compact="view === 'year'"
+            :layer="layerItems"
             @open="open"
             @toggle="toggle"
             @month="showMonth"
+            @layer="layerDialog = $event"
           />
-          <MonthView v-else :year="year" :month="month" :occurrences="list" :categories="state.categories" :today="today" :can-create="canEdit()" @open="open" @create="create" />
+          <MonthView
+            v-else
+            :year="year"
+            :month="month"
+            :occurrences="list"
+            :categories="state.categories"
+            :today="today"
+            :can-create="canEdit()"
+            :layer="layerItems"
+            @open="open"
+            @create="create"
+            @layer="layerDialog = $event"
+          />
           <ul v-if="view === 'wheel'" class="legend" :aria-label="t('calendar.legend')">
             <li v-for="c in visibleCategories" :key="c.id"><span class="dot" :style="{ background: c.color }" aria-hidden="true"></span>{{ c.name }}</li>
             <li class="legend-shape"><span class="shape-circle" aria-hidden="true"></span>{{ t('export.activity') }}</li>
             <li class="legend-shape"><span class="shape-diamond" aria-hidden="true"></span>{{ t('activity.deadline') }}</li>
             <li class="legend-shape"><span class="shape-done" aria-hidden="true"></span>{{ t('status.done') }}</li>
+            <li v-if="layerItems.length" class="legend-shape"><span class="shape-layer" aria-hidden="true"></span>{{ t('layer.legend') }}</li>
           </ul>
         </template>
       </section>
@@ -308,5 +352,6 @@ function exportIcs() {
       @toggle="toggleInDialog"
       @close="dialog = null"
     />
+    <SuiteItemDialog v-if="layerDialog" :items="layerDialog" @close="layerDialog = null" />
   </div>
 </template>

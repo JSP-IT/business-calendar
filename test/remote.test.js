@@ -35,7 +35,7 @@ afterEach(() => {
 describe('choosing the mode', () => {
   it('runs in server mode when the server says so', async () => {
     fakeServer();
-    expect(await detectMode()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/' });
+    expect(await detectMode()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/', suiteLayer: false });
   });
 
   it('falls back to local mode without a server: 404, network error, not JSON, or local mode', async () => {
@@ -61,7 +61,7 @@ describe('choosing the mode', () => {
   it('only takes http(s) addresses for the suite link', async () => {
     const server = fakeServer();
     server.config = { mode: 'server', providerName: ' ', suiteUrl: 'javascript:alert(1)' };
-    expect(await detectMode()).toEqual({ mode: 'server', providerName: null, suiteUrl: null });
+    expect(await detectMode()).toEqual({ mode: 'server', providerName: null, suiteUrl: null, suiteLayer: false });
   });
 
   it('sends the CSRF header and the session cookie with every request', async () => {

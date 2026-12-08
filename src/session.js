@@ -17,6 +17,8 @@ export const session = reactive({
   providerName: null,
   /** Address of the JSP-IT Business Suite dashboard, or null. */
   suiteUrl: null,
+  /** Whether the server shows the other apps' deadlines as a layer (server mode with SUITE_AGENDA_URLS). */
+  suiteLayer: false,
   /** True when the server has said that the session has ended. */
   expired: false,
 });

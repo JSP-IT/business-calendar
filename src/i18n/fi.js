@@ -230,4 +230,18 @@ export const fi = {
   'settings.clearTitleServer': 'Tyhjennetäänkö yhteinen suunnitelma?',
   'settings.clearTextServer': 'Kaikki tehtävät, henkilöt ja pohjat poistetaan palvelimelta koko organisaatioltasi, ja oletuskategoriat palautetaan. Vie ensin varmuuskopio, jos saatat tarvita niitä.',
   'notice.saveFailedServer': 'Tallennus epäonnistui. Tarkista yhteys ja yritä uudelleen.',
+  // Palvelintila suiten agendojen kanssa: muiden sovellusten määräajat.
+  'layer.toggle': 'Muiden sovellusten määräajat',
+  'layer.legend': 'Toisen sovelluksen määräaika',
+  'layer.loading': 'Haetaan muiden sovellusten määräaikoja…',
+  'layer.signIn': 'Kirjaudu uudelleen nähdäksesi muiden sovellusten määräajat.',
+  'layer.signInLink': 'Kirjaudu uudelleen',
+  'layer.unavailable': 'Ei tavoitettavissa juuri nyt: {apps}.',
+  'layer.failed': 'Muiden sovellusten määräaikoja ei voitu hakea.',
+  'layer.day': '{count} kohdetta muista sovelluksista {date}',
+  'layer.dayTitle': 'Muut sovellukset {date}',
+  'layer.item': '{title}, {app}, {when}',
+  'layer.open': 'Avaa sovelluksessa {app}',
+  'layer.newTab': '(avautuu uuteen välilehteen)',
+  'layer.readOnly': 'Nämä tulevat muista sovelluksista, ja niitä muutetaan siellä. Ne eivät kuulu suunnitelmaan.',
 };
