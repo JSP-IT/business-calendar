@@ -79,8 +79,8 @@ describe('SUITE_AGENDA_URLS', () => {
 });
 
 describe('without the setting', () => {
-  it('hides the layer and keeps no tokens', async () => {
-    const t = await makeApp(provider);
+  it('hides the layer, and keeps no tokens without SUITE_URL either', async () => {
+    const t = await makeApp(provider, undefined, { suiteUrl: null, suiteInternalUrl: null });
     expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toMatchObject({ suiteLayer: false });
     const c = await as(t, provider, 'viewer');
     expect((await c.get('/api/auth/status')).json()).toMatchObject({ suiteLayer: false });

@@ -109,8 +109,8 @@ export function splitRange(from: string, to: string): { from: string; to: string
   return parts;
 }
 
-/** Plain text: control characters become spaces, surrounding white space goes. */
-function text(value: unknown, max: number): string | null {
+/** Plain text: control characters become spaces, surrounding white space goes. Null when not a string or too long. */
+export function text(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const clean = value.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, ' ').trim();
   return clean.length <= max ? clean : null;
@@ -178,7 +178,7 @@ export function readAgenda(body: unknown, part: { from: string; to: string }, tz
 }
 
 /** Reads a response body as JSON, refusing one larger than MAX_ANSWER_BYTES. */
-async function readJson(res: Response): Promise<unknown> {
+export async function readJson(res: Response): Promise<unknown> {
   const declared = Number(res.headers.get('content-length') ?? '0');
   if (declared > MAX_ANSWER_BYTES) throw new Error('answer too large');
   if (!res.body) return null;

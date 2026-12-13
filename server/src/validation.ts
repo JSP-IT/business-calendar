@@ -31,6 +31,14 @@ export const suiteLayerQuery = z
 /** Query of adding the JSP-IT Business Suite demo data: the time zone that defines "today" (optional). */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
 
+/** The id of an administrators' message of the suite bar in a path: a positive whole number. */
+export const suiteBarMessageParams = z.object({
+  id: z
+    .string()
+    .regex(/^[1-9]\d{0,14}$/)
+    .transform(Number),
+});
+
 /** A change of one record: its data and the version it was made from (0 for a new record). */
 export const putBody = z.object({
   data: z.unknown(),

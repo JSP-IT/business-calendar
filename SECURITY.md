@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.5.x | Yes |
-| < 0.5 | No |
+| 0.6.x | Yes |
+| < 0.6 | No |
 
 ## Scope
 
@@ -33,8 +33,8 @@ exposes the person's provider tokens or sends them anywhere else than the config
   is stored in a SQLite database on the organisation's server, with the user who created and last changed each
   record. For each person the server keeps the provider's subject, name, email address and role, and their
   sessions. Personal settings (language, theme, upcoming days) stay in the browser. Nothing is sent to any other
-  service than the organisation's own single sign-on provider and, with `SUITE_AGENDA_URLS`, the other apps of
-  JSP-IT Business Suite listed there.
+  service than the organisation's own single sign-on provider, with `SUITE_AGENDA_URLS` the other apps of JSP-IT
+  Business Suite listed there, and with `SUITE_URL` the suite's dashboard (`SUITE_INTERNAL_URL`, for the suite bar).
 - **Sign-in and sessions (server mode):** single sign-on only, with the OpenID Connect authorization code flow, PKCE,
   `state` and `nonce`; the ID token is validated (signature, issuer, audience, expiry, nonce). There are no
   passwords. Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Strict` cookie (`Secure`
@@ -49,8 +49,16 @@ exposes the person's provider tokens or sends them anywhere else than the config
   person is deactivated. Refreshes use the client's credentials at the provider's token endpoint, one at a time per
   session. Calls time out after 5 seconds and follow no redirects, so the token goes only to the listed addresses.
   The apps' answers are treated as untrusted: their shape, types and lengths are checked, text is shown escaped, and
-  only `http`/`https` links are used (opened in a new tab with `noopener noreferrer`). Without the setting no tokens
-  are kept.
+  only `http`/`https` links are used (opened in a new tab with `noopener noreferrer`). Without the setting and
+  without `SUITE_URL` no tokens are kept.
+- **The suite bar (server mode with `SUITE_URL`):** the server asks the suite's dashboard for the person's number of
+  unread notifications and the administrators' messages with the same kept token, and forwards dismissals. The
+  browser only asks the app's own server (`/api/suite-bar`, with the session cookie; a dismissal also needs the
+  `X-Requested-With` header), never the dashboard, and never gets the token. Calls time out after 3 seconds and
+  follow no redirects. The answer is checked like the other apps' answers: the count must be a non-negative whole
+  number, at most 10 messages of at most 500 characters are kept, text is shown escaped, links must be
+  `http`/`https`, and the notification panel's address is used only under `SUITE_URL`. Answers are kept for a minute
+  per session, and the routes are rate limited per client address. On any failure there is simply no bar.
 - **Roles and requests (server mode):** the server checks the role on every request (viewer reads, editor changes the
   plan, admin imports backups). Every change needs the header `X-Requested-With: business-calendar`, which other
   sites cannot send, and every change is validated with the same code as a backup import: invalid data is refused

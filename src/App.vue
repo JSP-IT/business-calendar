@@ -1,13 +1,14 @@
 <script setup>
 // The application shell: header with navigation and save status, the current page and status messages. In server
 // mode the header also shows the signed-in person, sign-out and a link back to the suite.
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
-import { CalendarDays, LayoutGrid, LayoutTemplate, LogOut, Settings } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
+import { Bell, CalendarDays, LayoutGrid, LayoutTemplate, LogOut, Settings } from '@lucide/vue';
 import logo from './assets/logo.svg';
 import { language, t } from './i18n/index.js';
 import { dismiss, notices, notify } from './notify.js';
 import { canEdit, isServer, session, signInUrl } from './session.js';
 import { request, SESSION_ENDED_EVENT } from './storage/api.js';
+import { badgeText, createSuiteBar } from './suite-bar.js';
 import CalendarPage from './pages/CalendarPage.vue';
 import SettingsPage from './pages/SettingsPage.vue';
 import TemplatesPage from './pages/TemplatesPage.vue';
@@ -71,18 +72,37 @@ async function signOut() {
   window.location.assign(res?.logoutUrl ?? './');
 }
 
+// The suite bar (server mode with SUITE_URL): asked after the page has appeared, never holding it up.
+const suiteBar = createSuiteBar();
+const suiteMessages = computed(() => suiteBar.messages());
+const bellLabel = computed(() => {
+  const bar = suiteBar.state.bar;
+  return bar && bar.unread > 0 ? `${t('suiteBar.notifications')}, ${bar.unreadText}` : t('suiteBar.notifications');
+});
+
+/** Removes the banner and moves the focus to the page's main content. */
+function dismissMessage(id) {
+  suiteBar.dismiss(id);
+  document.getElementById('main')?.focus({ preventScroll: true });
+}
+
 onMounted(() => {
   window.addEventListener('hashchange', onHash);
   window.addEventListener('pagehide', flush);
   window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
   document.addEventListener('visibilitychange', onVisibility);
+  suiteBar.start(language.value);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', onHash);
   window.removeEventListener('pagehide', flush);
   window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
   document.removeEventListener('visibilitychange', onVisibility);
+  suiteBar.stop();
 });
+
+// The count's words and the banners' texts come in the page's language.
+watch(language, (lang) => suiteBar.start(lang));
 
 watchEffect(() => {
   language.value = state.settings.language;
@@ -119,6 +139,10 @@ const saveText = computed(() => (state.status === 'saved' && isServer() ? t('sav
     <span class="save-status" :class="state.status" role="status">{{ saveText }}</span>
     <div v-if="isServer()" class="account">
       <a v-if="session.suiteUrl" class="nav-link" :href="session.suiteUrl"><LayoutGrid :size="18" aria-hidden="true" /><span>{{ t('suite.link') }}</span></a>
+      <a v-if="session.suiteUrl && suiteBar.state.bar" class="suite-bell" :href="suiteBar.state.bar.panelUrl" :title="t('suiteBar.notifications')" :aria-label="bellLabel">
+        <Bell :size="18" aria-hidden="true" />
+        <span v-if="suiteBar.state.bar.unread > 0" class="suite-bell-badge" aria-hidden="true">{{ badgeText(suiteBar.state.bar.unread) }}</span>
+      </a>
       <span class="account-name">
         <span>{{ session.user?.name }}</span>
         <span class="muted small">{{ t(`role.${session.user?.role}`) }}</span>
@@ -126,6 +150,15 @@ const saveText = computed(() => (state.status === 'saved' && isServer() ? t('sav
       <button type="button" class="button button-small" :disabled="signingOut" @click="signOut"><LogOut :size="16" aria-hidden="true" />{{ t('signIn.signOut') }}</button>
     </div>
   </header>
+  <div v-if="suiteMessages.length" class="suite-banners">
+    <div v-for="m in suiteMessages" :key="m.id" class="banner suite-banner" :class="{ 'banner-info': m.severity !== 'warning' }">
+      <p class="suite-banner-text">
+        <strong>{{ m.severity === 'warning' ? t('suiteBar.warning') : t('suiteBar.info') }}:</strong> {{ m.text }}
+        <a v-if="m.link" :href="m.link" target="_blank" rel="noopener noreferrer">{{ t('suiteBar.readMore') }}<span class="visually-hidden"> {{ t('layer.newTab') }}</span></a>
+      </p>
+      <button type="button" class="button button-small" @click="dismissMessage(m.id)">{{ t('suiteBar.dismiss') }}</button>
+    </div>
+  </div>
   <p v-if="session.expired" class="banner banner-error" role="alert">
     {{ t('remote.sessionEnded') }}
     <a :href="signInUrl()" target="_blank" rel="noopener">{{ t('remote.signInAgain') }}</a>
@@ -137,6 +170,7 @@ const saveText = computed(() => (state.status === 'saved' && isServer() ? t('sav
   <footer class="app-footer">
     <span>{{ isServer() ? t('app.footerServer') : t('app.footer') }}</span>
   </footer>
+  <div class="visually-hidden" aria-live="polite">{{ suiteBar.state.announcement }}</div>
   <div class="notices" aria-live="polite">
     <p v-for="n in notices" :key="n.id" class="toast" :class="`toast-${n.kind}`" :role="n.kind === 'error' ? 'alert' : undefined">
       <span>{{ n.text }}</span>

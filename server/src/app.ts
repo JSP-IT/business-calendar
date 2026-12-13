@@ -17,6 +17,9 @@ import { LayerCache, registerSuiteLayerRoutes } from './routes/suite-layer.ts';
 import { SessionTokens } from './auth/tokens.ts';
 import { serverTimeZone } from './services/dates.ts';
 import { SuiteLayer } from './services/suite-layer.ts';
+import { SuiteBar } from './services/suite-bar.ts';
+import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
+import { registerRouteLimits } from './route-limits.ts';
 
 export interface AppDeps {
   config: Config;
@@ -106,6 +109,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   if (server) {
     const oidc = new OidcClient(config.oidc!);
+    // The person's tokens are kept only when the calendar calls other apps (SUITE_AGENDA_URLS) or the dashboard (the
+    // suite bar, SUITE_URL) with them.
+    const tokens =
+      config.suiteAgendaUrls.length || config.suiteInternalUrl ? new SessionTokens(db!, oidc, config.oidc!.clientSecret, now) : null;
     const ctx: ServerContext = {
       config,
       db: db!,
@@ -114,14 +121,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       records: new RecordStore(db!, now),
       oidc,
       pendingLogins: new PendingLogins(),
-      // The person's tokens are kept only when the calendar calls other apps with them.
-      suite: config.suiteAgendaUrls.length
-        ? {
-            layer: new SuiteLayer({ urls: config.suiteAgendaUrls, timeZone: serverTimeZone, timeoutMs: deps.suiteCallTimeoutMs }),
-            tokens: new SessionTokens(db!, oidc, config.oidc!.clientSecret, now),
-            cache: new LayerCache(() => now().getTime()),
-          }
-        : null,
+      suite:
+        tokens && config.suiteAgendaUrls.length
+          ? {
+              layer: new SuiteLayer({ urls: config.suiteAgendaUrls, timeZone: serverTimeZone, timeoutMs: deps.suiteCallTimeoutMs }),
+              tokens,
+              cache: new LayerCache(() => now().getTime()),
+            }
+          : null,
+      tokens,
+      suiteBar:
+        tokens && config.suiteInternalUrl && config.suiteUrl
+          ? new SuiteBar({ tokens, url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now })
+          : null,
     };
     const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
 
@@ -144,10 +156,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       }
     });
 
+    await registerRouteLimits(app);
     await registerAuthRoutes(app, ctx);
     await registerDataRoutes(app, ctx);
     await registerSsoRoutes(app, ctx);
     await registerSuiteLayerRoutes(app, ctx);
+    await registerSuiteBarRoutes(app, ctx);
   }
 
   app.all('/api/*', async () => {
