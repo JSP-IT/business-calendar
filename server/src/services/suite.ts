@@ -88,7 +88,7 @@ const fill = (template: string, vars: Record<string, string | number>) =>
 export const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`);
 
 /** "15.3.2027" or "15 Mar 2027", like the web client. */
-function formatDate(iso: string, lang: Lang): string {
+export function formatDate(iso: string, lang: Lang): string {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
   if (lang === 'fi') return `${d}.${m}.${y}`;
   return `${d} ${MONTHS_SHORT[m - 1]} ${y}`;

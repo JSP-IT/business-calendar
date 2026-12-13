@@ -96,7 +96,7 @@ describe('records', () => {
 
   it('returns the plan with the version of every record, in the order it was stored', async () => {
     const data = (await editor.get('/api/data')).json();
-    expect(data).toEqual({ ...PLAN, versions: { categories: { finance: 1, sales: 1 }, persons: { p1: 1 }, activities: { vat: 1 }, templates: { own: 1 } } });
+    expect(data).toEqual({ ...PLAN, versions: { categories: { finance: 1, sales: 1 }, persons: { p1: 1 }, activities: { vat: 1 }, templates: { own: 1 } }, suiteTasks: [] });
     await editor.put('/api/categories/c0', { data: { name: 'Board', color: '#123456' }, version: 0 });
     expect((await editor.get('/api/data')).json().categories.map((c: { id: string }) => c.id)).toEqual(['finance', 'sales', 'c0']);
   });

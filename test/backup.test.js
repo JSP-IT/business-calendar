@@ -35,7 +35,8 @@ describe('backups', () => {
     expect(format).toBe(BACKUP_FORMAT);
     expect(version).toBe(1);
     expect(exportedAt).toBe('2027-06-15T12:00:00.000Z');
-    expect(data).toEqual(rest);
+    // A backup of this browser has no tasks in other apps.
+    expect(data).toEqual({ ...rest, suiteTasks: [] });
     expect(backupFileName(new Date('2027-06-15T12:00:00.000Z'))).toBe('business-calendar-backup-2027-06-15.json');
   });
 
@@ -55,7 +56,7 @@ describe('backups', () => {
     expect(readPlan(backup)).toEqual(plan);
     const empty = { categories: [], persons: [{ id: 'p1', name: 'Aino' }], activities: [], templates: [] };
     expect(codeOf(() => readPlan(empty))).toBe('invalid:categories');
-    expect(readPlan(empty, { requireCategory: false })).toEqual(empty);
+    expect(readPlan(empty, { requireCategory: false })).toEqual({ ...empty, suiteTasks: [] });
     expect(codeOf(() => readPlan({ ...empty, activities: backup.activities.slice(0, 1) }, { requireCategory: false }))).toBe('invalid:activities[0].categoryId');
   });
 
@@ -88,6 +89,41 @@ describe('backups', () => {
     expect(codeOf(mutate((b) => (b.templates[0].id = 'builtin-annual')))).toBe('invalid:templates[0].id');
     expect(codeOf(mutate((b) => (b.templates[0].items[0].month = 13)))).toBe('invalid:templates[0].items[0].month');
     expect(codeOf(mutate((b) => (b.templates[0].items[0].categoryId = 'nope')))).toBe('invalid:templates[0].items[0].categoryId');
+  });
+
+  it('keeps the occurrences sent as tasks to other apps (server mode), checked like the rest', () => {
+    const link = {
+      activityId: '',
+      date: '2027-06-12',
+      app: 'business-checklists',
+      appName: 'Business Checklists',
+      taskId: 'checklist-981',
+      title: 'VAT return',
+      url: 'https://checklists.example.com/checklists/981',
+      sentAt: '2027-06-10T08:00:00.000Z',
+      status: 'done',
+      doneAt: '2027-06-11T08:00:00.000Z',
+    };
+    const withLink = (change = () => {}) =>
+      mutate((b) => {
+        b.suiteTasks = [{ ...link, activityId: b.activities[0].id }];
+        change(b.suiteTasks[0], b);
+      });
+    const b = valid();
+    b.suiteTasks = [{ ...link, activityId: b.activities[0].id, extra: 1 }, { ...link, activityId: b.activities[0].id, app: 'employee-onboarding', status: 'open' }];
+    const read = parseBackup(JSON.stringify(b)).suiteTasks;
+    expect(read[0]).toEqual({ ...link, activityId: b.activities[0].id });
+    // doneAt only for a done task.
+    expect(read[1].doneAt).toBeNull();
+    expect(codeOf(withLink())).toBe('ok');
+    expect(codeOf(withLink((l) => (l.activityId = 'nope')))).toBe('invalid:suiteTasks[0].activityId');
+    expect(codeOf(withLink((l) => (l.app = 'Bad App')))).toBe('invalid:suiteTasks[0].app');
+    expect(codeOf(withLink((l) => (l.url = 'javascript:alert(1)')))).toBe('invalid:suiteTasks[0].url');
+    expect(codeOf(withLink((l) => (l.status = 'lost')))).toBe('invalid:suiteTasks[0].status');
+    expect(codeOf(withLink((l) => (l.date = '2027-02-30')))).toBe('invalid:suiteTasks[0].date');
+    expect(codeOf(withLink((l) => (l.taskId = '')))).toBe('invalid:suiteTasks[0].taskId');
+    expect(codeOf(withLink((l, x) => x.suiteTasks.push({ ...l })))).toBe('invalid:suiteTasks');
+    expect(codeOf(withLink((l) => (l.url = '')))).toBe('ok');
   });
 
   it('accepts an empty end date and unassigned activities', () => {

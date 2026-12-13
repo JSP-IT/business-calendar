@@ -1,6 +1,7 @@
 <script setup>
 // The calendar: the planning wheel and the year, quarter and month views, filters, upcoming deadlines and exports. In
-// server mode with the suite's agendas, the other apps' deadlines can be shown on top as a read-only layer.
+// server mode with the suite's agendas, the other apps' deadlines can be shown on top as a read-only layer; with
+// SUITE_TASK_URLS, an occurrence can be sent as a task to another app, whose status comes back here.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CalendarPlus, ChevronLeft, ChevronRight, FileDown, CalendarArrowDown, LoaderCircle } from '@lucide/vue';
 import { daysInMonth, today as todayIso, toIso } from '../domain/dates.js';
@@ -10,8 +11,10 @@ import { writeCalendar } from '../io/ics.js';
 import { download, fileName } from '../files.js';
 import { language, months, monthsShort, t } from '../i18n/index.js';
 import { notify } from '../notify.js';
-import { canEdit, signInUrl } from '../session.js';
+import { canEdit, isServer, signInUrl } from '../session.js';
 import { createSuiteLayer } from '../suite-layer.js';
+import { hasOpenTasks, refreshTaskStatus, STATUS_INTERVAL_MS, tasksAvailable, tasksOf } from '../suite-tasks.js';
+import { occurrences } from '../domain/recurrence.js';
 import ActivityDialog from '../components/ActivityDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
 import MonthView from '../components/MonthView.vue';
@@ -37,8 +40,53 @@ const exporting = ref(false);
 function refreshToday() {
   today.value = todayIso();
 }
-onMounted(() => window.addEventListener('focus', refreshToday));
-onBeforeUnmount(() => window.removeEventListener('focus', refreshToday));
+
+// Tasks in other apps (server mode with SUITE_TASK_URLS): when an editor opens the calendar or comes back to it, the
+// server is asked to check the tasks that may still change (each at most once a minute), and the plan is loaded again
+// when one has changed: a done task has marked its occurrence done.
+let tasksAskedAt = -Infinity;
+async function refreshTasks() {
+  if (!tasksAvailable() || !hasOpenTasks(state.suiteTasks)) return;
+  const now = Date.now();
+  if (now - tasksAskedAt < STATUS_INTERVAL_MS) return;
+  tasksAskedAt = now;
+  if (await refreshTaskStatus(language.value)) await props.store.refresh();
+}
+
+function onFocus() {
+  refreshToday();
+  void refreshTasks();
+}
+
+// A link from another app to an occurrence (#/activity/<id>/<date>, the source of a task) opens it.
+const OCCURRENCE_LINK = /^#\/activity\/([A-Za-z0-9_-]{1,64})\/(\d{4}-\d{2}-\d{2})$/;
+function openLinked() {
+  const m = OCCURRENCE_LINK.exec(window.location.hash);
+  if (!m) return;
+  window.history.replaceState(null, '', '#/');
+  const [, id, date] = m;
+  const activity = state.activities.find((a) => a.id === id);
+  if (!activity || occurrences(activity, date, date).length === 0) {
+    notify(t('tasks.linkGone'), 'info');
+    return;
+  }
+  const [y, mo] = date.split('-').map(Number);
+  year.value = y;
+  month.value = mo;
+  quarter.value = Math.ceil(mo / 3);
+  dialog.value = { activity, occurrenceDate: date, isNew: false };
+}
+
+onMounted(() => {
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('hashchange', openLinked);
+  openLinked();
+  void refreshTasks();
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', onFocus);
+  window.removeEventListener('hashchange', openLinked);
+});
 
 const personName = (id) => state.persons.find((p) => p.id === id)?.name ?? '';
 const categoryName = (id) => state.categories.find((c) => c.id === id)?.name ?? '';
@@ -148,6 +196,16 @@ function toggle(o, done) {
 
 function toggleInDialog(done) {
   props.store.setDone(dialog.value.activity.id, dialog.value.occurrenceDate, done);
+}
+
+/** The tasks in other apps of the occurrence open in the dialog (server mode). */
+const dialogTasks = computed(() =>
+  dialog.value && !dialog.value.isNew && isServer() ? tasksOf(state.suiteTasks, dialog.value.activity.id, dialog.value.occurrenceDate) : [],
+);
+
+function taskSent(result) {
+  props.store.setSuiteTask(result.task);
+  notify(t('tasks.notice', { app: result.appName }), 'success');
 }
 
 // Exports
@@ -347,9 +405,12 @@ function exportIcs() {
       :readonly="!canEdit()"
       :categories="state.categories"
       :persons="state.persons"
+      :tasks="dialogTasks"
+      :can-send-task="tasksAvailable()"
       @save="save"
       @delete="remove"
       @toggle="toggleInDialog"
+      @task-sent="taskSent"
       @close="dialog = null"
     />
     <SuiteItemDialog v-if="layerDialog" :items="layerDialog" @close="layerDialog = null" />

@@ -26,6 +26,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ServerContex
       sso: { providerName: ctx.oidc.settings.providerName },
       suiteUrl: config.suiteUrl,
       suiteLayer: config.suiteAgendaUrls.length > 0,
+      // "Send as a task" to other apps (SUITE_TASK_URLS); the page shows it to editors.
+      suiteTasks: ctx.suiteTasks !== null,
       // The suite bar (bell and messages) may be shown: SUITE_URL with single sign-on. The page asks /api/suite-bar.
       suiteBar: ctx.suiteBar !== null,
       ssoAuto,

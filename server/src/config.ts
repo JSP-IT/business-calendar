@@ -45,6 +45,12 @@ export interface Config {
    * trailing slashes. Empty hides the layer; it is also off in local mode.
    */
   suiteAgendaUrls: string[];
+  /**
+   * Internal base URLs of the apps that take tasks (SUITE_TASK_URLS), such as Business Checklists and Employee
+   * Onboarding, without trailing slashes: an occurrence of an activity can be sent to them as a task. Empty hides
+   * "Send as a task"; it is also off in local mode.
+   */
+  suiteTaskUrls: string[];
 }
 
 export interface OidcConfig {
@@ -111,20 +117,20 @@ function baseUrl(name: string, value: string | undefined, errors: string[]): str
   return v;
 }
 
-/** At most this many apps in SUITE_AGENDA_URLS. */
+/** At most this many apps in SUITE_AGENDA_URLS, and in SUITE_TASK_URLS. */
 export const MAX_SUITE_AGENDA_URLS = 20;
 
 /**
- * SUITE_AGENDA_URLS: comma-separated http(s) base URLs, trailing slashes allowed. Duplicates are dropped, and so is a
- * URL that points to the calendar itself (the host and path of PUBLIC_URL, or a host named business-calendar), since
- * the suite may hand every app the same list.
+ * SUITE_AGENDA_URLS and SUITE_TASK_URLS: comma-separated http(s) base URLs, trailing slashes allowed. Duplicates are
+ * dropped, and so is a URL that points to the calendar itself (the host and path of PUBLIC_URL, or a host named
+ * business-calendar), since the suite may hand every app the same list.
  */
-function agendaUrls(value: string | undefined, publicUrl: string | null, errors: string[]): string[] {
+function appUrls(name: string, value: string | undefined, publicUrl: string | null, errors: string[]): string[] {
   const own = publicUrl ? new URL(publicUrl) : null;
   const out: string[] = [];
   for (const part of (value ?? '').split(',')) {
     if (!part.trim()) continue;
-    const url = baseUrl('SUITE_AGENDA_URLS', part, errors);
+    const url = baseUrl(name, part, errors);
     if (!url) continue;
     let parsed: URL;
     try {
@@ -138,7 +144,7 @@ function agendaUrls(value: string | undefined, publicUrl: string | null, errors:
       (own !== null && parsed.hostname === own.hostname && path === own.pathname.replace(/\/+$/, ''));
     if (!self && !out.includes(url)) out.push(url);
   }
-  if (out.length > MAX_SUITE_AGENDA_URLS) errors.push(`SUITE_AGENDA_URLS may list at most ${MAX_SUITE_AGENDA_URLS} apps`);
+  if (out.length > MAX_SUITE_AGENDA_URLS) errors.push(`${name} may list at most ${MAX_SUITE_AGENDA_URLS} apps`);
   return out;
 }
 
@@ -160,14 +166,15 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
  * Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). Server mode has no password
  * sign-in at all, so it cannot start without a complete single sign-on configuration.
  */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteAgendaUrls'> {
+function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteAgendaUrls' | 'suiteTaskUrls'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
   const suiteInternalUrl = baseUrl('SUITE_INTERNAL_URL', env.SUITE_INTERNAL_URL, errors);
   const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
-  const agenda = agendaUrls(env.SUITE_AGENDA_URLS, publicUrl, errors);
+  const agenda = appUrls('SUITE_AGENDA_URLS', env.SUITE_AGENDA_URLS, publicUrl, errors);
+  const tasks = appUrls('SUITE_TASK_URLS', env.SUITE_TASK_URLS, publicUrl, errors);
   let oidc: OidcConfig | null = null;
   if (issuer) {
     if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
@@ -190,6 +197,7 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'o
     suiteUrl,
     suiteInternalUrl: oidc && suiteUrl ? (suiteInternalUrl ?? suiteUrl) : null,
     suiteAgendaUrls: oidc ? agenda : [],
+    suiteTaskUrls: oidc ? tasks : [],
   };
 }
 

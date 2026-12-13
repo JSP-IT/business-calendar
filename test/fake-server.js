@@ -34,6 +34,8 @@ export function fakeServer(plan = {}, { user = { name: 'Anna Admin', email: 'ann
     config: { mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/' },
     status: null,
     backups: [],
+    /** The occurrences sent as tasks to other apps, as GET /api/data gives them. */
+    suiteTasks: [],
     plan() {
       return Object.fromEntries(KINDS.map((k) => [k, [...server.records[k].values()].map((r) => r.data)]));
     },
@@ -52,7 +54,7 @@ export function fakeServer(plan = {}, { user = { name: 'Anna Admin', email: 'ann
     if (!server.user) return response(401, { error: 'unauthenticated' });
     if (path === '/api/data' && method === 'GET') {
       const versions = Object.fromEntries(KINDS.map((k) => [k, Object.fromEntries([...server.records[k]].map(([id, r]) => [id, r.version]))]));
-      return response(200, { ...server.plan(), versions });
+      return response(200, { ...server.plan(), versions, suiteTasks: structuredClone(server.suiteTasks) });
     }
     if (path === '/api/backup' && method === 'GET') {
       return response(200, { format: 'business-calendar-backup', version: 1, exportedAt: '2027-06-15T00:00:00.000Z', settings: { language: 'en', theme: 'system', upcomingDays: 30 }, ...server.plan() });

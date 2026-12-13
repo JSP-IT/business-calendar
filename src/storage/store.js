@@ -19,7 +19,8 @@ export class Store {
     this.revision = 0;
     /** Called with network, session, forbidden, conflict or invalid when a save to the server fails. */
     this.onProblem = null;
-    this.state = reactive({ ...data, status: 'saved' });
+    // suiteTasks: the occurrences sent as tasks to other apps (server mode only; the server keeps them).
+    this.state = reactive({ ...data, suiteTasks: data.suiteTasks ?? [], status: 'saved' });
     // Server mode: a record that someone else changed replaces the local one.
     db.subscribe?.((kind, id, record) => this.applyRemote(kind, id, record));
   }
@@ -107,9 +108,15 @@ export class Store {
       return false;
     }
     if (revision !== this.revision || this.pending.size) return false;
-    const { categories, persons, activities, templates } = data;
-    Object.assign(this.state, { categories, persons, activities, templates });
+    const { categories, persons, activities, templates, suiteTasks = [] } = data;
+    Object.assign(this.state, { categories, persons, activities, templates, suiteTasks });
     return true;
+  }
+
+  /** Server mode: an occurrence sent as a task, as the server recorded it, replaces the one it had for that app. */
+  setSuiteTask(task) {
+    const same = (t) => t.activityId === task.activityId && t.date === task.date && t.app === task.app;
+    this.state.suiteTasks = [...this.state.suiteTasks.filter((t) => !same(t)), task];
   }
 
   /** Server mode, when the page is shown again: saves what is waiting, or else shows the latest plan. */
@@ -269,7 +276,8 @@ export class Store {
       this.state.status = 'error';
       throw e;
     }
-    // In server mode the server returns what it stores now; the personal settings stay as they were.
-    Object.assign(this.state, stored ?? data, { status: 'saved' });
+    // In server mode the server returns what it stores now; the personal settings stay as they were. This browser
+    // keeps no task links of its own.
+    Object.assign(this.state, stored ?? { ...data, suiteTasks: [] }, { status: 'saved' });
   }
 }

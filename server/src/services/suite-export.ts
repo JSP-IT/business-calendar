@@ -3,11 +3,14 @@
 //
 // `data` is the backup format (src/io/backup.js) without the personal settings, and every record carries the users
 // who created and last changed it (`createdBy`, `updatedBy`) as refs into `users`. The import validates it with the
-// backup import's own code. Records keep their ids and their order; their versions start again at 1.
+// backup import's own code. Records keep their ids and their order; their versions start again at 1. The occurrences
+// sent as tasks to other apps (`suiteTasks`) carry the user who sent them (`sentBy`), and their task addresses are
+// rewritten with `urlRewrites`.
 import { BACKUP_FORMAT, BACKUP_VERSION, BackupError, readPlan } from '../../../src/io/backup.js';
 import { APP_ID, APP_VERSION } from '../config.ts';
 import { transaction, type Db } from '../db/database.ts';
 import { KINDS, type Activity, type Kind, type Plan, type RecordStore, type Template } from './records.ts';
+import { backupLinks, replaceTaskLinks, taskLinks, type TaskLink } from './task-links.ts';
 
 export const EXPORT_FORMAT = `${APP_ID}-suite-export`;
 export const EXPORT_FORMAT_VERSION = 1;
@@ -32,6 +35,7 @@ export interface ExportData {
   persons: WithRefs<Plan['persons'][number]>[];
   activities: WithRefs<Activity>[];
   templates: WithRefs<Template>[];
+  suiteTasks: (TaskLink & { sentBy: Ref })[];
 }
 
 export type Counts = Record<Kind, number>;
@@ -106,6 +110,10 @@ export function exportDocument(db: Db, now: Date): ExportDocument {
     const known = new Set(users.map((u) => u.id));
     const ref = (id: number | null): Ref => (id !== null && known.has(id) ? refOf(id) : null);
     const withRefs = (kind: Kind) => records[kind].map((r) => ({ ...r.data, createdBy: ref(r.createdBy), updatedBy: ref(r.updatedBy) }));
+    // The links of the own activities: those of demo activities go with the demo.
+    const own = new Set(records.activities.map((r) => r.data.id as string));
+    const links = taskLinks(db).filter((l) => own.has(l.activityId));
+    const sent = backupLinks(links).map((link, i) => ({ ...link, sentBy: ref(links[i]!.sentBy) }));
     const data = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
@@ -113,6 +121,7 @@ export function exportDocument(db: Db, now: Date): ExportDocument {
       persons: withRefs('persons'),
       activities: withRefs('activities'),
       templates: withRefs('templates'),
+      suiteTasks: sent,
     } as ExportData;
     return {
       contract: 1,
@@ -167,6 +176,9 @@ export interface ImportRequest {
   plan: Plan;
   /** Per kind, in the order of `plan`: the refs of the users who created and last changed each record. */
   refs: Record<Kind, { createdBy: Ref; updatedBy: Ref }[]>;
+  /** The occurrences sent as tasks to other apps, their addresses rewritten, and the refs of who sent them. */
+  suiteTasks: TaskLink[];
+  taskRefs: Ref[];
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -174,17 +186,35 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 const EXPORT_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
-function readUrlRewrites(value: unknown): void {
-  if (value === undefined || value === null) return;
+type Rewrite = { from: string; to: string };
+
+function readUrlRewrites(value: unknown): Rewrite[] {
+  if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.length > 100) throw invalid('urlRewrites');
-  value.forEach((r, i) => {
+  return value.map((r, i) => {
     if (!isObject(r)) throw invalid(`urlRewrites[${i}]`);
     for (const key of ['from', 'to'] as const) {
       const v = r[key];
       if (typeof v !== 'string' || v.length > 2000 || !/^https?:\/\/\S+$/i.test(v)) throw invalid(`urlRewrites[${i}].${key}`);
     }
+    return { from: r.from as string, to: r.to as string };
   });
 }
+
+/** An address with the longest matching `from` prefix replaced by its `to`; unchanged when none matches. */
+export function rewriteUrl(url: string, rewrites: Rewrite[]): string {
+  const hit = [...rewrites].sort((a, b) => b.from.length - a.from.length).find((r) => url.startsWith(r.from));
+  return hit ? `${hit.to}${url.slice(hit.from.length)}` : url;
+}
+
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && value.length <= 2000;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Checks an import request completely before anything is written: the envelope, the users, the plan with the backup
@@ -194,8 +224,8 @@ export function readImport(body: unknown): ImportRequest {
   if (!isObject(body)) throw invalid('body');
   if (body.contract !== 1) throw invalid('contract');
   if (typeof body.exportId !== 'string' || !EXPORT_ID.test(body.exportId)) throw invalid('exportId');
-  // The calendar stores no addresses of other apps, so there is nothing to rewrite; the list is still checked.
-  readUrlRewrites(body.urlRewrites);
+  // The only addresses of other apps the calendar stores are those of the tasks its occurrences were sent to.
+  const rewrites = readUrlRewrites(body.urlRewrites);
   const doc = body.document;
   if (!isObject(doc)) throw invalid('document');
   if (doc.format !== EXPORT_FORMAT) throw unsupported();
@@ -225,12 +255,27 @@ export function readImport(body: unknown): ImportRequest {
   if (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version < 1) throw invalid('document.data.version');
   if (data.version > BACKUP_VERSION) throw unsupported();
   let plan: Plan;
+  let suiteTasks: TaskLink[];
   try {
-    plan = readPlan(data, { requireCategory: false }) as Plan;
+    const { suiteTasks: links, ...rest } = readPlan(data, { requireCategory: false });
+    plan = rest as Plan;
+    suiteTasks = links as TaskLink[];
   } catch (err) {
     if (err instanceof BackupError) throw invalid(`document.data${err.path.startsWith('.') ? '' : '.'}${err.path}`);
     throw err;
   }
+  suiteTasks = suiteTasks.map((link, i) => {
+    const url = rewriteUrl(link.url, rewrites);
+    if (url && !isHttpUrl(url)) throw invalid(`document.data.suiteTasks[${i}].url`);
+    return { ...link, url };
+  });
+  // readPlan keeps the order of the links too.
+  const taskRefs = suiteTasks.map((_link, i): Ref => {
+    const v = (data.suiteTasks as Record<string, unknown>[])[i]!.sentBy;
+    if (v === undefined || v === null) return null;
+    if (typeof v !== 'string' || !refs.has(v)) throw invalid(`document.data.suiteTasks[${i}].sentBy`);
+    return v;
+  });
 
   const recordRefs = {} as ImportRequest['refs'];
   for (const kind of KINDS) {
@@ -245,7 +290,7 @@ export function readImport(body: unknown): ImportRequest {
       return { createdBy: read('createdBy'), updatedBy: read('updatedBy') };
     });
   }
-  return { exportId: body.exportId, users, plan, refs: recordRefs };
+  return { exportId: body.exportId, users, plan, refs: recordRefs, suiteTasks, taskRefs };
 }
 
 export interface ImportResult {
@@ -292,6 +337,7 @@ export function importDocument(db: Db, records: RecordStore, request: ImportRequ
         insert.run(kind, item.id, JSON.stringify(item), item.createdAt ?? ts, userId(createdBy), item.updatedAt ?? ts, userId(updatedBy));
       });
     }
+    replaceTaskLinks(db, request.suiteTasks, (_link, i) => userId(request.taskRefs[i] ?? null));
 
     db.prepare(
       'INSERT INTO suite_import (id, export_id, imported_at, imported_by) VALUES (1, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET export_id = excluded.export_id, imported_at = excluded.imported_at, imported_by = excluded.imported_by',

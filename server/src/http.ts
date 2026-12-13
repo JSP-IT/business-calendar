@@ -8,6 +8,7 @@ import type { RecordStore } from './services/records.ts';
 import type { SuiteCalls } from './routes/suite-layer.ts';
 import type { SessionTokens } from './auth/tokens.ts';
 import type { SuiteBar } from './services/suite-bar.ts';
+import type { SuiteTasks } from './services/suite-tasks.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -30,11 +31,13 @@ export interface ServerContext {
   suite: SuiteCalls | null;
   /**
    * The person's provider tokens, kept with the session for calls to other apps and to the dashboard; null when the
-   * calendar makes no such calls (neither SUITE_AGENDA_URLS nor SUITE_URL).
+   * calendar makes no such calls (none of SUITE_AGENDA_URLS, SUITE_TASK_URLS and SUITE_URL).
    */
   tokens: SessionTokens | null;
   /** The suite bar (the bell's count and the administrators' messages) from the dashboard; null without SUITE_URL. */
   suiteBar: SuiteBar | null;
+  /** "Send as a task" to other apps of the suite; null without SUITE_TASK_URLS. */
+  suiteTasks: SuiteTasks | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */
