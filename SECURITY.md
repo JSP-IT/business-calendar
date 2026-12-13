@@ -33,15 +33,19 @@ exposes the person's provider tokens or sends them anywhere else than the config
   is stored in a SQLite database on the organisation's server, with the user who created and last changed each
   record. For each person the server keeps the provider's subject, name, email address and role, and their
   sessions. Personal settings (language, theme, upcoming days) stay in the browser. Nothing is sent to any other
-  service than the organisation's own single sign-on provider, with `SUITE_AGENDA_URLS` the other apps of JSP-IT
-  Business Suite listed there, and with `SUITE_URL` the suite's dashboard (`SUITE_INTERNAL_URL`, for the suite bar).
+  service than the organisation's own single sign-on provider, with `SUITE_AGENDA_URLS` and `SUITE_TASK_URLS` the
+  other apps of JSP-IT Business Suite listed there, and with `SUITE_URL` the suite's dashboard (`SUITE_INTERNAL_URL`,
+  for the suite bar). For an occurrence sent as a task, the server keeps the other app's name, the task's id, title,
+  address and status, and who sent it and when.
 - **Sign-in and sessions (server mode):** single sign-on only, with the OpenID Connect authorization code flow, PKCE,
   `state` and `nonce`; the ID token is validated (signature, issuer, audience, expiry, nonce). There are no
   passwords. Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Strict` cookie (`Secure`
   on HTTPS), and expire after inactivity and after a maximum time. Signing out ends the session at the provider
   too.
-- **Calls to other apps (server mode with `SUITE_AGENDA_URLS`):** the server asks the listed apps for their agenda
-  with the signed-in person's own access token, so each app applies that person's rights; there are no service
+- **Calls to other apps (server mode with `SUITE_AGENDA_URLS` or `SUITE_TASK_URLS`):** the server asks the listed
+  apps for their agenda, sends them the occurrences an editor chooses as tasks (the activity's title, description
+  and date, a link back, and the email address of the user whose name matches the responsible person) and asks how
+  those tasks are doing, with the signed-in person's own access token, so each app applies that person's rights; there are no service
   accounts or shared secrets between apps. The person's access token, refresh token and the access token's expiry
   are kept only in their session row on the server, sealed with AES-256-GCM under a key derived from the client
   secret and bound to the session, so a copy of the database alone gives no usable token. They are never sent to the
@@ -49,7 +53,7 @@ exposes the person's provider tokens or sends them anywhere else than the config
   person is deactivated. Refreshes use the client's credentials at the provider's token endpoint, one at a time per
   session. Calls time out after 5 seconds and follow no redirects, so the token goes only to the listed addresses.
   The apps' answers are treated as untrusted: their shape, types and lengths are checked, text is shown escaped, and
-  only `http`/`https` links are used (opened in a new tab with `noopener noreferrer`). Without the setting and
+  only `http`/`https` links are used (opened in a new tab with `noopener noreferrer`). Without these settings and
   without `SUITE_URL` no tokens are kept.
 - **The suite bar (server mode with `SUITE_URL`):** the server asks the suite's dashboard for the person's number of
   unread notifications and the administrators' messages with the same kept token, and forwards dismissals. The

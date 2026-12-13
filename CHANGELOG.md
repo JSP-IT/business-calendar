@@ -6,6 +6,29 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
+### Added
+
+- Send as a task (server mode with the new setting `SUITE_TASK_URLS`): an editor can send an occurrence of an
+  activity as a task to Business Checklists or to an onboarding in Employee Onboarding. The occurrence shows "Sent as
+  a task to <app>: <title>" with a link to the task, its status (open, done, cancelled) and who sent it and when.
+  When the task is done there, the occurrence is marked done here once; a cancelled task only shows its status.
+  Sending again to the same app gives the same task (`Idempotency-Key`
+  `business-calendar:activity:<activity id>:<date>:<app>`). Without the setting, single sign-on or the editor role
+  there is no button. Finnish and English, light and dark theme.
+- `GET /api/suite-tasks/targets`, `POST /api/activities/{id}/suite-task` and `POST /api/suite-tasks/status` for the
+  web client: the server calls the other apps' task endpoints with the signed-in person's own access token (5
+  seconds per call, no redirects, answers checked as untrusted input). The status of tasks that are not yet done or
+  cancelled is asked when an editor opens the calendar or returns to it, each task at most once a minute.
+- The link in a task opens the occurrence's activity in the calendar (`#/activity/<id>/<date>`).
+- Server-mode backups and the suite export keep the task links (`suiteTasks`, in the export with the user who sent
+  each one); the suite import's `urlRewrites` now change the tasks' addresses.
+
+### Changed
+
+- The person's tokens are now also kept when only `SUITE_TASK_URLS` is set.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
@@ -137,7 +160,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JSP-IT/business-calendar/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/business-calendar/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JSP-IT/business-calendar/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JSP-IT/business-calendar/compare/v0.4.0...v0.4.1

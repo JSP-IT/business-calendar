@@ -72,7 +72,8 @@ It works in two ways:
 - **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
   administrator roles, the day's activities and numbers on the JSP-IT Business Suite dashboard, an agenda of any range
   of days for the suite, removable demo data, the **other apps' deadlines** of the suite as a read-only layer
-  on the calendar, and the suite's export and import for moving the plan to another installation.
+  on the calendar, **sending an activity as a task** to Business Checklists or Employee Onboarding with its status
+  shown back, and the suite's export and import for moving the plan to another installation.
 
 ## Screenshots
 
@@ -96,7 +97,7 @@ It works in two ways:
 **With Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.6
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.7
 ```
 
 or, from a clone of this repository, `docker compose up -d --build`.
@@ -104,7 +105,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.6.0.zip` from the
+**From a release:** download `business-calendar-v0.7.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -226,6 +227,9 @@ static host run the local mode described above. The browser asks the server whic
 - **Notifications and messages of the suite:** with `SUITE_URL`, a bell next to the link back to the suite shows the
   person's unread notifications, and the suite administrators' messages appear under the header. See
   [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
+- **Send as a task:** with `SUITE_TASK_URLS`, an editor can send an occurrence of an activity as a task to Business
+  Checklists or to an onboarding in Employee Onboarding, and sees how the task is doing. See
+  [Sending activities as tasks](#sending-activities-as-tasks).
 
 ### Roles
 
@@ -258,7 +262,7 @@ Then run the image with the settings, a volume for `/data` and HTTPS in front of
 ```yaml
 services:
   calendar:
-    image: ghcr.io/jsp-it/business-calendar:0.6
+    image: ghcr.io/jsp-it/business-calendar:0.7
     environment:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
@@ -269,6 +273,8 @@ services:
       SUITE_INTERNAL_URL: http://portal.example.com
       # Optional: the other apps whose deadlines the calendar shows (their addresses inside your network).
       SUITE_AGENDA_URLS: http://checklists.example.com,http://meetings.example.com
+      # Optional: the other apps an editor can send an activity to as a task.
+      SUITE_TASK_URLS: http://checklists.example.com,http://onboarding.example.com
       TRUST_PROXY: "true"
       TZ: Europe/Helsinki
     secrets:
@@ -304,6 +310,7 @@ plan fills it with the seven example categories, as in local mode.
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the suite bar (the bell and the administrators' messages). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address as the calendar's server reaches it, for the suite bar (the suite's compose sets `http://portal:8080`). `http://` or `https://`; an invalid address stops the start with a message. |
 | `SUITE_AGENDA_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps whose deadlines the calendar shows, as the calendar's server reaches them. Empty or unset hides the layer; it is off without single sign-on. An invalid address stops the start with a message. See [Other apps' deadlines](#other-apps-deadlines). |
+| `SUITE_TASK_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps an editor can send an activity to as a task, as the calendar's server reaches them. Empty or unset hides the "Send as a task" button; it is off without single sign-on. An invalid address stops the start with a message. See [Sending activities as tasks](#sending-activities-as-tasks). |
 | `DATABASE_PATH` | `/data/business-calendar.db` | SQLite database file of the shared plan. |
 | `COOKIE_SECURE` | `true` when `PUBLIC_URL` is `https://` | Mark the cookies `Secure`. |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` headers from a reverse proxy. |
@@ -321,6 +328,8 @@ plan fills it with the seven example categories, as in local mode.
   nothing.
 - **To move a plan from a browser to the server**, export a backup in local mode and import it as an administrator
   in server mode. Personal settings in the file are not imported.
+- In server mode a backup also holds the links of occurrences [sent as tasks](#sending-activities-as-tasks)
+  (`suiteTasks`), and importing it restores them; a backup without them clears them. Local mode keeps no such links.
 - Back up the `/data` volume as well, for example by copying the database file while the container is stopped.
 
 ### JSP-IT Business Suite dashboard
@@ -374,8 +383,9 @@ to move: use a backup file instead.
   empty (409 `not_empty` with the counts), an unknown format or a newer version (400 `unsupported_format`) and any
   invalid value or broken reference (400 `invalid_document` with the place in `detail`) before anything is written.
   It removes the demo data as `DELETE /api/suite/demo` does, replaces the categories, and stores every record with
-  its own id, so links to them keep working. The plan stores no addresses of other apps, so `urlRewrites` changes
-  nothing here. It sends nothing to anyone.
+  its own id, so links to them keep working. The only addresses of other apps the calendar stores are those of the
+  [tasks it sent](#sending-activities-as-tasks); `urlRewrites` changes them (the longest matching `from` prefix
+  wins). It sends nothing to anyone.
 - **People** are matched by email address, without regard to case: the administrator who runs the import, and
   anyone who has already signed in, keep their user. Everyone else gets a user with that email address and name,
   deactivated if they were, with the lowest role (viewer) and no sign-in: single sign-on links them at their first
@@ -390,7 +400,7 @@ settings, and every record also names the users who created and last changed it:
   "app": "business-calendar",
   "format": "business-calendar-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.6.0",
+  "appVersion": "0.7.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [{ "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": {} }],
   "data": {
@@ -399,7 +409,8 @@ settings, and every record also names the users who created and last changed it:
     "categories": [{ "id": "finance", "name": "Financial administration", "color": "#2563eb", "createdBy": "u1", "updatedBy": "u1" }],
     "persons": [{ "id": "p1", "name": "Aino Virtanen", "createdBy": "u1", "updatedBy": "u1" }],
     "activities": [{ "id": "vat", "title": "VAT return", "...": "as in a backup", "createdBy": "u1", "updatedBy": null }],
-    "templates": []
+    "templates": [],
+    "suiteTasks": []
   },
   "counts": { "categories": 1, "persons": 1, "activities": 1, "templates": 0 }
 }
@@ -411,6 +422,8 @@ settings, and every record also names the users who created and last changed it:
 - The records are in the order they were stored, which is the order the app shows them in; the same plan always
   gives the same document apart from `exportedAt`. Their versions are not exported: imported records start again
   at version 1.
+- `suiteTasks`: the links of the own activities' occurrences [sent as tasks](#sending-activities-as-tasks), as in a
+  backup, each with `sentBy`, the `ref` of the user who sent it (or `null`).
 - `counts` gives the number of records of each kind. The import validates `data` with the same code as a backup
   import, so anything a backup may not hold is refused.
 
@@ -484,6 +497,42 @@ The answer to the browser:
 - `signIn`: `true` when the person has to sign in again: there is no token, its refresh failed, or an app refused
   the token (401).
 
+### Sending activities as tasks
+
+With `SUITE_TASK_URLS`, an editor can hand one occurrence of an activity (the VAT return of 12 June, say) to the
+place where the work is followed: a checklist in Business Checklists, or an onboarding in Employee Onboarding. The
+suite sets the addresses of the apps that take tasks. Without the setting, without single sign-on, in local mode
+and for viewers there is no button, and the calendar works as before.
+
+- **Sending:** the activity's dialog has a **Send as a task** button. It lists, per app, the checklists or
+  onboardings the person may add a task to there; the person picks one and presses **Send**. The task gets the
+  activity's title, its description, the occurrence's date as the due date, and a link back to the occurrence in the
+  calendar. When the activity's responsible person has the same name as exactly one user of the calendar, that
+  user's email address is given as the assignee; the people in the plan are only names, so otherwise there is none.
+- **What the calendar shows:** under the occurrence, "Sent as a task to Business Checklists: VAT return" with a link
+  to the task (in a new tab), its status (open, done on a date, or cancelled), and when and by whom it was sent.
+- **Done there, done here:** when the task is done in the other app, the occurrence is marked done in the calendar,
+  once, with the time it was done there. Someone who opens the occurrence again afterwards keeps it open. A cancelled
+  task only shows its status.
+- **Sending again** to the same app gives back the same task: nothing is duplicated, even after a failure in between.
+  Another app gets a task of its own.
+- **When something fails:** if the other app cannot be reached, refuses the person, or the checklist is gone, the
+  dialog says so, nothing is recorded and the person can try again later. When the person's sign-in has to be
+  renewed, the dialog links to single sign-on. An app that is not reachable is named in the dialog, and the others
+  can still be used.
+- **Kept with the plan:** the links are in server-mode backups and in the [export](#moving-to-another-suite-installation)
+  for moving to another installation. Deleting an activity deletes its links (the tasks stay in the other app).
+
+How it works: the browser asks the calendar's own server, which calls the other apps' task endpoints of the suite's
+integration contract with the signed-in person's **own access token** (kept and refreshed as
+[described above](#other-apps-deadlines)), 5 seconds per call, without following redirects, and checks their answers
+as untrusted input. `GET /api/suite/tasks/targets` lists where a task can go, and `POST /api/suite/tasks` creates it
+with the `Idempotency-Key` `business-calendar:activity:<activity id>:<date>:<app>` (a long activity id is replaced by
+`x` and 15 characters of its SHA-256 so that the key fits in 80 characters). The status is asked with
+`GET /api/suite/tasks?ids=` (50 at a time) when an editor opens the calendar or comes back to its tab, at most once a
+minute, and only for tasks that are not yet done or cancelled; each task is asked about at most once a minute. The
+link in the task opens the occurrence's activity in the calendar (`#/activity/<id>/<date>`).
+
 ### Notifications and messages in the suite
 
 With `SUITE_URL` and single sign-on, the header has a **bell** next to the link back to the suite dashboard. It links
@@ -520,7 +569,7 @@ access token instead of the cookie and need no such header.
 
 | Request | Role | Purpose |
 |---|---|---|
-| `GET /api/config` | – | The mode, and in server mode the provider name, the suite address and whether the layer of other apps' deadlines is on |
+| `GET /api/config` | – | The mode, and in server mode the provider name, the suite address, whether the layer of other apps' deadlines is on and whether activities can be sent as tasks |
 | `GET /api/auth/status`, `POST /api/auth/logout` | – | The signed-in person; signing out |
 | `GET /auth/oidc/login?next=<path>`, `GET /auth/oidc/callback` | – | Single sign-on |
 | `GET /api/data` | viewer | The whole plan, with the version of every record |
@@ -528,6 +577,9 @@ access token instead of the cookie and need no such header.
 | `DELETE /api/<kind>/<id>` | editor | Deletes one |
 | `GET /api/backup`, `POST /api/backup` | viewer, admin | Exports or imports a backup |
 | `GET /api/suite-layer?from=&to=` | viewer | Other apps' deadlines for the range shown (with `SUITE_AGENDA_URLS` only) |
+| `GET /api/suite-tasks/targets` | editor | Where an occurrence can be sent as a task, per app (with `SUITE_TASK_URLS` only) |
+| `POST /api/activities/<id>/suite-task` with `{date, app, target}` | editor | Sends an occurrence as a task; `{state, task}`, where `state` is `ok`, `sign_in`, `forbidden`, `unsupported`, `unavailable`, `not_found` or `unknown_app` |
+| `POST /api/suite-tasks/status` | editor | Asks the other apps how the sent tasks are doing; `{signIn, changed}` |
 | `GET /api/suite-bar`, `POST /api/suite-bar/messages/<id>/dismiss` | viewer | The suite bar: the bell's count and the administrators' messages (204 when there is none); dismissing a message |
 | `GET /api/suite/summary`, `GET /api/suite/feed`, `GET /api/suite/agenda` | viewer (bearer token) | The suite dashboard and agenda |
 | `GET /api/suite/demo`, `POST /api/suite/demo`, `DELETE /api/suite/demo` | viewer, admin, admin (bearer token) | Whether demo data is there; adding and removing it |
