@@ -20,6 +20,8 @@ import { SuiteLayer } from './services/suite-layer.ts';
 import { SuiteBar } from './services/suite-bar.ts';
 import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
 import { registerRouteLimits } from './route-limits.ts';
+import { SuiteTasks } from './services/suite-tasks.ts';
+import { registerSuiteTaskRoutes } from './routes/suite-tasks.ts';
 
 export interface AppDeps {
   config: Config;
@@ -103,22 +105,31 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   /** Tells the web client how to run. A static host has no such address, which also means local mode. */
   app.get('/api/config', async () =>
     server
-      ? { mode: 'server', providerName: config.oidc?.providerName ?? null, suiteUrl: config.suiteUrl, suiteLayer: config.suiteAgendaUrls.length > 0 }
+      ? {
+          mode: 'server',
+          providerName: config.oidc?.providerName ?? null,
+          suiteUrl: config.suiteUrl,
+          suiteLayer: config.suiteAgendaUrls.length > 0,
+          suiteTasks: config.suiteTaskUrls.length > 0,
+        }
       : { mode: 'local' },
   );
 
   if (server) {
     const oidc = new OidcClient(config.oidc!);
-    // The person's tokens are kept only when the calendar calls other apps (SUITE_AGENDA_URLS) or the dashboard (the
-    // suite bar, SUITE_URL) with them.
+    // The person's tokens are kept only when the calendar calls other apps (SUITE_AGENDA_URLS, SUITE_TASK_URLS) or the
+    // dashboard (the suite bar, SUITE_URL) with them.
     const tokens =
-      config.suiteAgendaUrls.length || config.suiteInternalUrl ? new SessionTokens(db!, oidc, config.oidc!.clientSecret, now) : null;
+      config.suiteAgendaUrls.length || config.suiteTaskUrls.length || config.suiteInternalUrl
+        ? new SessionTokens(db!, oidc, config.oidc!.clientSecret, now)
+        : null;
+    const records = new RecordStore(db!, now);
     const ctx: ServerContext = {
       config,
       db: db!,
       now,
       today: () => localDate(now()),
-      records: new RecordStore(db!, now),
+      records,
       oidc,
       pendingLogins: new PendingLogins(),
       suite:
@@ -133,6 +144,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       suiteBar:
         tokens && config.suiteInternalUrl && config.suiteUrl
           ? new SuiteBar({ tokens, url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now })
+          : null,
+      suiteTasks:
+        tokens && config.suiteTaskUrls.length
+          ? new SuiteTasks({ db: db!, records, urls: config.suiteTaskUrls, publicUrl: config.publicUrl!, now, timeoutMs: deps.suiteCallTimeoutMs })
           : null,
     };
     const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
@@ -162,6 +177,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await registerSsoRoutes(app, ctx);
     await registerSuiteLayerRoutes(app, ctx);
     await registerSuiteBarRoutes(app, ctx);
+    await registerSuiteTaskRoutes(app, ctx);
   }
 
   app.all('/api/*', async () => {

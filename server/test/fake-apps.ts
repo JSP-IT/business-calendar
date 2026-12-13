@@ -1,13 +1,18 @@
 // Fake JSP-IT Business Suite apps for tests of the calls the calendar makes: each is a local HTTP server that answers
-// `GET /api/suite/agenda` as a test tells it to and records what it was asked. No network access is needed.
+// the agenda or the task endpoints as a test tells it to and records what it was asked. No network access is needed.
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 export interface AgendaRequest {
+  method: string;
   path: string;
   query: URLSearchParams;
   authorization: string;
   language: string;
+  /** The Idempotency-Key header, or ''. */
+  idempotencyKey: string;
+  /** The JSON body of a POST, or undefined. */
+  body: unknown;
 }
 
 export interface Answer {
@@ -55,22 +60,36 @@ export async function startFakeApp(app: string, answer?: (req: AgendaRequest) =>
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
   const server: Server = createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://fake');
-    const request: AgendaRequest = {
-      path: url.pathname,
-      query: url.searchParams,
-      authorization: String(req.headers.authorization ?? ''),
-      language: String(req.headers['accept-language'] ?? ''),
-    };
-    fake.requests.push(request);
-    const a = fake.answer(request);
-    const send = () => {
-      if (res.destroyed) return;
-      res.writeHead(a.status ?? 200, { 'Content-Type': 'application/json', ...a.headers });
-      res.end(a.raw ?? (a.body === undefined ? '' : JSON.stringify(a.body)));
-    };
-    if (a.delayMs) setTimeout(send, a.delayMs);
-    else send();
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => {
+      const url = new URL(req.url ?? '/', 'http://fake');
+      const text = Buffer.concat(chunks).toString('utf8');
+      let body: unknown;
+      try {
+        body = text ? JSON.parse(text) : undefined;
+      } catch {
+        body = text;
+      }
+      const request: AgendaRequest = {
+        method: req.method ?? 'GET',
+        path: url.pathname,
+        query: url.searchParams,
+        authorization: String(req.headers.authorization ?? ''),
+        language: String(req.headers['accept-language'] ?? ''),
+        idempotencyKey: String(req.headers['idempotency-key'] ?? ''),
+        body,
+      };
+      fake.requests.push(request);
+      const a = fake.answer(request);
+      const send = () => {
+        if (res.destroyed) return;
+        res.writeHead(a.status ?? 200, { 'Content-Type': 'application/json', ...a.headers });
+        res.end(a.raw ?? (a.body === undefined ? '' : JSON.stringify(a.body)));
+      };
+      if (a.delayMs) setTimeout(send, a.delayMs);
+      else send();
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   fake.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

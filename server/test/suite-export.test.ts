@@ -25,7 +25,11 @@ type Doc = {
   appVersion: string;
   exportedAt: string;
   users: User[];
-  data: Record<'categories' | 'persons' | 'activities' | 'templates', ({ id: string; createdBy: Ref; updatedBy: Ref } & Record<string, unknown>)[]> & { format: string; version: number };
+  data: Record<'categories' | 'persons' | 'activities' | 'templates', ({ id: string; createdBy: Ref; updatedBy: Ref } & Record<string, unknown>)[]> & {
+    format: string;
+    version: number;
+    suiteTasks?: ({ sentBy: Ref } & Record<string, unknown>)[];
+  };
   counts: Record<string, number>;
 };
 
@@ -110,7 +114,11 @@ function normalized(doc: Doc) {
   return {
     ...rest,
     users: list.map(({ ref: _ref, ...u }) => u).sort((a, b) => a.email.localeCompare(b.email)),
-    data: { ...data, ...Object.fromEntries(kinds.map((k) => [k, data[k].map((r) => ({ ...r, createdBy: swap(r.createdBy), updatedBy: swap(r.updatedBy) }))])) },
+    data: {
+      ...data,
+      ...Object.fromEntries(kinds.map((k) => [k, data[k].map((r) => ({ ...r, createdBy: swap(r.createdBy), updatedBy: swap(r.updatedBy) }))])),
+      suiteTasks: (data.suiteTasks ?? []).map((l) => ({ ...l, sentBy: swap(l.sentBy) })),
+    },
   };
 }
 
@@ -208,7 +216,7 @@ describe('suite export', () => {
   it('exports an empty plan', async () => {
     const t = await makeApp(provider, NOW);
     const doc = await exportOf(t);
-    expect(doc.data).toEqual({ format: 'business-calendar-backup', version: 1, categories: [], persons: [], activities: [], templates: [] });
+    expect(doc.data).toEqual({ format: 'business-calendar-backup', version: 1, categories: [], persons: [], activities: [], templates: [], suiteTasks: [] });
     expect(doc.counts).toEqual({ categories: 0, persons: 0, activities: 0, templates: 0 });
     expect(doc.users.map((u) => u.email)).toEqual(['admin@example.com']);
     // An empty export imports into an empty calendar.

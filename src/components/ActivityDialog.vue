@@ -1,12 +1,16 @@
 <script setup>
-// Creating and editing an activity. Opened from an occurrence, it also marks that occurrence done. Read-only for
-// people who may only view the plan (server mode).
+// Creating and editing an activity. Opened from an occurrence, it also marks that occurrence done, shows the tasks it
+// was sent as to other apps of the suite (with their status there) and, in server mode with SUITE_TASK_URLS, sends it
+// as a task. Read-only for people who may only view the plan (server mode).
 import { computed, reactive, ref } from 'vue';
+import { Circle, CircleCheck, CircleX, ExternalLink, Send } from '@lucide/vue';
 import { isIsoDate } from '../domain/dates.js';
 import { occurrences } from '../domain/recurrence.js';
 import { LIMITS } from '../io/backup.js';
 import { formatDate, t } from '../i18n/index.js';
+import { localDay } from '../suite-tasks.js';
 import AppModal from './AppModal.vue';
+import SendTaskDialog from './SendTaskDialog.vue';
 
 const props = defineProps({
   activity: { type: Object, required: true },
@@ -15,8 +19,31 @@ const props = defineProps({
   readonly: Boolean,
   categories: { type: Array, required: true },
   persons: { type: Array, required: true },
+  /** The occurrence's tasks in other apps (server mode). */
+  tasks: { type: Array, default: () => [] },
+  /** Whether the occurrence can be sent as a task (server mode with SUITE_TASK_URLS, editors). */
+  canSendTask: Boolean,
 });
-const emit = defineEmits(['save', 'delete', 'close', 'toggle']);
+const emit = defineEmits(['save', 'delete', 'close', 'toggle', 'task-sent']);
+const sending = ref(false);
+
+const STATUS_ICONS = { open: Circle, done: CircleCheck, cancelled: CircleX };
+
+/** The task's status in the other app, in words (never colour alone). */
+function statusText(task) {
+  if (task.status === 'done') return task.doneAt ? t('tasks.status.doneOn', { date: formatDate(localDay(task.doneAt)) }) : t('tasks.status.done');
+  return t(`tasks.status.${task.status}`);
+}
+
+function sentMeta(task) {
+  const date = formatDate(localDay(task.sentAt));
+  return task.sentBy ? t('tasks.sentMeta', { date, name: task.sentBy }) : date;
+}
+
+function onSent(result) {
+  sending.value = false;
+  emit('task-sent', result);
+}
 
 const form = reactive({ ...props.activity, done: { ...props.activity.done } });
 const errors = ref({});
@@ -65,6 +92,28 @@ function save() {
           {{ t('activity.doneOn', { date: formatDate(occurrenceDate) }) }}
         </label>
       </div>
+      <section v-if="occurrenceDate && !isNew && (tasks.length || canSendTask)" class="span-2 occurrence-tasks" :aria-label="t('tasks.label')">
+        <ul v-if="tasks.length" class="sent-tasks">
+          <li v-for="task in tasks" :key="task.app" class="sent-task">
+            <Send :size="14" class="sent-task-icon" aria-hidden="true" />
+            <span class="sent-task-main">
+              <a v-if="task.url" :href="task.url" target="_blank" rel="noopener noreferrer">
+                {{ t('tasks.sent', { app: task.appName, title: task.title }) }}<ExternalLink :size="12" class="inline-icon" aria-hidden="true" /><span class="visually-hidden"> {{ t('layer.newTab') }}</span>
+              </a>
+              <span v-else>{{ t('tasks.sent', { app: task.appName, title: task.title }) }}</span>
+              <span class="sent-task-meta">
+                <span v-if="task.status" class="task-status" :class="`task-status-${task.status}`">
+                  <component :is="STATUS_ICONS[task.status]" :size="12" aria-hidden="true" />{{ statusText(task) }}
+                </span>
+                <span class="muted small">{{ sentMeta(task) }}</span>
+              </span>
+            </span>
+          </li>
+        </ul>
+        <button v-if="canSendTask && !readonly" type="button" class="button button-small" @click="sending = true">
+          <Send :size="15" aria-hidden="true" />{{ t('tasks.send') }}
+        </button>
+      </section>
       <label class="field span-2">
         <span>{{ t('activity.title') }}</span>
         <input id="activity-title" v-model="form.title" :readonly="readonly" :maxlength="LIMITS.title" :aria-invalid="errors.title ? 'true' : undefined" aria-describedby="activity-title-error" data-autofocus />
@@ -131,4 +180,5 @@ function save() {
       <button type="button" class="button button-danger" @click="emit('delete')">{{ t('common.delete') }}</button>
     </template>
   </AppModal>
+  <SendTaskDialog v-if="sending" :activity="activity" :date="occurrenceDate" :sent-apps="tasks.map((x) => x.app)" @close="sending = false" @sent="onSent" />
 </template>

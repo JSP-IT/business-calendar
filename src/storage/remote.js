@@ -78,7 +78,18 @@ export class RemoteDatabase {
       data = await request('GET', '/api/data');
     }
     this.remember(data);
-    return { settings: this.settings(), categories: data.categories, persons: data.persons, activities: data.activities, templates: data.templates };
+    return { ...this.plan(data), settings: this.settings() };
+  }
+
+  /** The shared plan of a server answer, with the occurrences sent as tasks to other apps (read-only here). */
+  plan(data) {
+    return {
+      categories: data.categories,
+      persons: data.persons,
+      activities: data.activities,
+      templates: data.templates,
+      suiteTasks: Array.isArray(data.suiteTasks) ? data.suiteTasks : [],
+    };
   }
 
   /**
@@ -180,7 +191,7 @@ export class RemoteDatabase {
     await this.enqueue(PHASE.records, () => request('POST', '/api/backup', JSON.stringify(file)));
     const stored = await request('GET', '/api/data');
     this.remember(stored);
-    return { settings: this.settings(), categories: stored.categories, persons: stored.persons, activities: stored.activities, templates: stored.templates };
+    return { ...this.plan(stored), settings: this.settings() };
   }
 
   /** The shared plan as a backup file, with this person's settings. */

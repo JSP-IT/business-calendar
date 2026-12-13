@@ -19,6 +19,8 @@ export const session = reactive({
   suiteUrl: null,
   /** Whether the server shows the other apps' deadlines as a layer (server mode with SUITE_AGENDA_URLS). */
   suiteLayer: false,
+  /** Whether occurrences can be sent as tasks to other apps (server mode with SUITE_TASK_URLS). */
+  suiteTasks: false,
   /** Whether the server may show the suite bar: the bell and the administrators' messages (SUITE_URL). */
   suiteBar: false,
   /** True when the server has said that the session has ended. */

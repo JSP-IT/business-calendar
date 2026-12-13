@@ -17,6 +17,12 @@ const MINUTE = 60_000;
  */
 export const SUITE_BAR_LIMIT = { max: 600, timeWindow: MINUTE };
 
+/**
+ * "Send as a task" (SUITE_TASK_URLS): the targets when the dialog opens, the sending, and the status refresh when the
+ * calendar or an occurrence opens (each task is asked about at most once a minute anyway).
+ */
+export const SUITE_TASK_LIMIT = { max: 300, timeWindow: MINUTE };
+
 /** Registers the rate limiter; only the routes that name a limit in their `config.rateLimit` are limited. */
 export async function registerRouteLimits(app: FastifyInstance): Promise<void> {
   await app.register(rateLimit, {

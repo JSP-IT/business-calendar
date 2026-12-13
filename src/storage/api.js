@@ -62,7 +62,7 @@ export async function request(method, path, body, extraHeaders = {}) {
 }
 
 /**
- * How to run: { mode: 'server', providerName, suiteUrl, suiteLayer } when the server says so; { mode: 'local' } when there is
+ * How to run: { mode: 'server', providerName, suiteUrl, suiteLayer, suiteTasks } when the server says so; { mode: 'local' } when there is
  * no such server (404 or another refusal, a network error, or an answer that is not JSON, as from a static host);
  * { mode: 'unavailable' } when a server is there but failing (5xx), so that nobody works in a local plan by mistake.
  */
@@ -88,5 +88,7 @@ export async function detectMode() {
     suiteUrl: safeUrl(body.suiteUrl),
     // Whether the server shows the other apps' deadlines (SUITE_AGENDA_URLS).
     suiteLayer: body.suiteLayer === true,
+    // Whether occurrences can be sent as tasks to other apps (SUITE_TASK_URLS).
+    suiteTasks: body.suiteTasks === true,
   };
 }

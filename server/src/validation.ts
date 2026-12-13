@@ -39,6 +39,16 @@ export const suiteBarMessageParams = z.object({
     .transform(Number),
 });
 
+/** The activity of a path, e.g. POST /api/activities/:id/suite-task. */
+export const activityParams = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
+
+/** Sending an occurrence (the activity's date) as a task to a target of another app, as the targets answer named them. */
+export const suiteTaskBody = z.object({
+  date: isoDate,
+  app: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  target: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/),
+});
+
 /** A change of one record: its data and the version it was made from (0 for a new record). */
 export const putBody = z.object({
   data: z.unknown(),

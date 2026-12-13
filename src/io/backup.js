@@ -19,8 +19,13 @@ export const LIMITS = {
   templates: 100,
   templateItems: 1000,
   doneEntries: 5000,
+  suiteTasks: 20000,
   backupBytes: 20 * 1024 * 1024,
 };
+
+/** The statuses of a task in another app: '' before the app has been asked. */
+export const TASK_STATUSES = ['', 'open', 'done', 'cancelled'];
+const APP_ID = /^[a-z0-9-]{1,40}$/;
 
 /** Identifiers of categories, people, activities and templates. */
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -172,6 +177,51 @@ export function readTemplate(value, path, categoryIds) {
   return template;
 }
 
+function httpLink(o, key, path) {
+  const v = string(o, key, path, 2000);
+  if (v === '') return v;
+  let url;
+  try {
+    url = new URL(v);
+  } catch {
+    fail(`${path}.${key}`);
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') fail(`${path}.${key}`);
+  return v;
+}
+
+/**
+ * A valid link of an occurrence sent as a task to another app of JSP-IT Business Suite (server mode), whose activity
+ * is among the given ids, or BackupError('invalid'). `url` is '' or an http(s) address; `doneAt` is null unless the
+ * task is done.
+ */
+export function readSuiteTask(value, path, activityIds) {
+  const o = object(value, path);
+  const task = {
+    activityId: string(o, 'activityId', path, 64, { pattern: ID }),
+    date: date(o, 'date', path),
+    app: string(o, 'app', path, 40, { pattern: APP_ID }),
+    appName: string(o, 'appName', path, 100, { required: true }),
+    taskId: string(o, 'taskId', path, 200, { required: true }),
+    title: string(o, 'title', path, 300),
+    url: httpLink(o, 'url', path),
+    sentAt: timestamp(o, 'sentAt', path),
+    status: oneOf(o, 'status', path, TASK_STATUSES),
+    doneAt: o.doneAt === null || o.doneAt === undefined ? null : timestamp(o, 'doneAt', path),
+  };
+  if (!activityIds.has(task.activityId)) fail(`${path}.activityId`);
+  if (task.status !== 'done') task.doneAt = null;
+  return task;
+}
+
+/** The task links of a backup (none in a backup from before them, or from local mode), validated. */
+function readSuiteTasks(json, activityIds) {
+  if (json.suiteTasks === undefined) return [];
+  const list = array(json, 'suiteTasks', '', LIMITS.suiteTasks).map((t, i) => readSuiteTask(t, `suiteTasks[${i}]`, activityIds));
+  if (new Set(list.map((t) => `${t.activityId} ${t.date} ${t.app}`)).size !== list.length) fail('suiteTasks');
+  return list;
+}
+
 /** Valid personal settings (language, theme, upcoming days), or BackupError('invalid'). */
 export function readSettings(value, path) {
   const s = object(value, path);
@@ -196,9 +246,9 @@ export function parseBackup(text) {
 }
 
 /**
- * The shared plan of a parsed backup (categories, people, activities and own templates), validated as in parseBackup.
- * A backup always has a category; the plan of a server nobody has opened yet (`requireCategory: false`) may have
- * none. Throws BackupError.
+ * The shared plan of a parsed backup (categories, people, activities and own templates, and in server mode the
+ * occurrences sent as tasks to other apps), validated as in parseBackup. A backup always has a category; the plan of
+ * a server nobody has opened yet (`requireCategory: false`) may have none. Throws BackupError.
  */
 export function readPlan(json, { requireCategory = true } = {}) {
   const categories = array(json, 'categories', '', LIMITS.categories).map((c, i) => readCategory(c, `categories[${i}]`));
@@ -212,5 +262,6 @@ export function readPlan(json, { requireCategory = true } = {}) {
   const templates = array(json, 'templates', '', LIMITS.templates).map((t, i) => readTemplate(t, `templates[${i}]`, categoryIds));
   unique(activities, 'activities');
   unique(templates, 'templates');
-  return { categories, persons, activities, templates };
+  const suiteTasks = readSuiteTasks(json, new Set(activities.map((a) => a.id)));
+  return { categories, persons, activities, templates, suiteTasks };
 }

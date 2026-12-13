@@ -13,6 +13,7 @@ import {
 } from '../../../src/io/backup.js';
 import { defaultSettings } from '../../../src/domain/defaults.js';
 import { transaction, type Db } from '../db/database.ts';
+import { backupLinks, deleteTaskLinks, replaceTaskLinks, taskLinks, type TaskLink } from './task-links.ts';
 
 export const KINDS = ['categories', 'persons', 'activities', 'templates'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -63,6 +64,9 @@ export interface Plan {
   activities: Activity[];
   templates: Template[];
 }
+
+/** A plan as a backup or an import brings it: with the occurrences sent as tasks to other apps, if any. */
+export type PlanWithTasks = Plan & { suiteTasks?: TaskLink[] };
 
 /** A stored record: its data and the version a change has to name. */
 export interface StoredRecord<T = unknown> {
@@ -264,21 +268,26 @@ export class RecordStore {
           update.run(JSON.stringify({ ...activity, personId: '', updatedAt: ts }), ts, userId, row.id);
         }
       }
+      // The links of an activity's occurrences to tasks in other apps go with it; the tasks stay in those apps.
+      if (kind === 'activities') deleteTaskLinks(this.db, id);
       this.db.prepare('DELETE FROM records WHERE kind = ? AND id = ?').run(kind, id);
     });
   }
 
-  /** The plan as a backup file. Settings are personal and not stored on the server: the defaults are used. */
+  /**
+   * The plan as a backup file, with the occurrences sent as tasks to other apps. Settings are personal and not stored
+   * on the server: the defaults are used.
+   */
   backup(language: 'en' | 'fi'): ReturnType<typeof createBackup> {
-    return createBackup({ settings: defaultSettings(language), ...this.plan() }, this.now());
+    return createBackup({ settings: defaultSettings(language), ...this.plan(), suiteTasks: backupLinks(taskLinks(this.db)) }, this.now());
   }
 
   /**
    * Replaces the whole plan with validated backup data in one transaction. A record that existed before gets a
    * higher version than it had, so a change made from the old data is refused. It also keeps its demo mark, so demo
-   * data that comes back from a backup can still be removed.
+   * data that comes back from a backup can still be removed. The task links are replaced by the backup's.
    */
-  replaceAll(plan: Plan, userId: number | null): void {
+  replaceAll(plan: PlanWithTasks, userId: number | null): void {
     transaction(this.db, () => {
       const old = new Map(
         (this.db.prepare('SELECT kind, id, version, demo FROM records').all() as { kind: string; id: string; version: number; demo: number }[]).map(
@@ -296,6 +305,7 @@ export class RecordStore {
           insert.run(kind, item.id, JSON.stringify(item), (before?.version ?? 0) + 1, ts, userId, ts, userId, before?.demo ?? 0);
         }
       }
+      replaceTaskLinks(this.db, plan.suiteTasks ?? []);
     });
   }
 
@@ -316,7 +326,8 @@ export class RecordStore {
    */
   removeDemo(userId: number | null): void {
     transaction(this.db, () => {
-      // Nothing refers to activities and templates.
+      // Only the task links refer to activities, and nothing to templates.
+      this.db.prepare("DELETE FROM activity_tasks WHERE activity_id IN (SELECT id FROM records WHERE demo = 1 AND kind = 'activities')").run();
       this.db.prepare("DELETE FROM records WHERE demo = 1 AND kind IN ('activities', 'templates')").run();
       for (const id of this.demoIds('persons')) this.delete('persons', id, userId);
 

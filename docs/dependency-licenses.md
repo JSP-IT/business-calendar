@@ -48,4 +48,4 @@ MIT-0, ISC, BSD-2-Clause, BSD-3-Clause, Zlib, Apache-2.0, 0BSD, BlueOak-1.0.0, C
 The PDF export uses the standard PDF fonts (Helvetica), which are referenced by name and not embedded, so no font
 license applies. The logo in `public/favicon.svg` and `src/assets/logo.svg` was drawn for this project.
 
-Last reviewed for v0.6.0 (113 packages checked).
+Last reviewed for v0.7.0 (113 packages checked; no new dependencies).

@@ -29,6 +29,7 @@ async function startServer(config) {
   session.providerName = config.providerName;
   session.suiteUrl = config.suiteUrl;
   session.suiteLayer = config.suiteLayer;
+  session.suiteTasks = config.suiteTasks;
   // The personal settings (language, theme) are kept in this browser.
   language.value = new RemoteDatabase({ language: browserLanguage() }).settings().language;
   document.documentElement.lang = language.value;
@@ -53,6 +54,7 @@ async function startServer(config) {
   session.suiteUrl = safeUrl(status.suiteUrl) ?? config.suiteUrl;
   session.providerName = status.sso?.providerName ?? config.providerName;
   if (typeof status.suiteLayer === 'boolean') session.suiteLayer = status.suiteLayer;
+  if (typeof status.suiteTasks === 'boolean') session.suiteTasks = status.suiteTasks;
   session.suiteBar = status.suiteBar === true;
   try {
     return screen(App, { store: await Store.open(language.value, new RemoteDatabase({ role: status.user.role, language: language.value })) });

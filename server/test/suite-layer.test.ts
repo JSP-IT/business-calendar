@@ -457,6 +457,6 @@ describe('GET /api/suite-layer', () => {
       const c = await as(t, provider, role);
       expect((await layer(c)).items, role).toHaveLength(1);
     }
-    expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test', suiteLayer: true });
+    expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test', suiteLayer: true, suiteTasks: false });
   });
 });

@@ -1479,6 +1479,126 @@ textarea {
   font-weight: 600;
 }
 
+/* Tasks in other apps (server mode with SUITE_TASK_URLS). Status is told in words and with an icon, never by colour
+   alone; the colours are the theme's text, success and muted colours, which meet WCAG AA in both themes. */
+
+.occurrence-tasks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.sent-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.sent-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.sent-task-icon {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+
+.sent-task-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.sent-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.inline-icon {
+  margin-left: 0.25rem;
+  vertical-align: -0.1em;
+}
+
+.task-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.task-status-done {
+  color: var(--success);
+}
+
+.task-status-cancelled {
+  color: var(--muted);
+}
+
+.task-subject {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.task-notes:empty {
+  display: none;
+}
+
+.task-notes .notice,
+.task-notes .layer-note {
+  margin: 0 0 0.5rem;
+}
+
+.notice-error {
+  background: var(--danger-bg);
+  border-left-color: var(--danger);
+}
+
+.task-targets {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.task-targets legend {
+  padding: 0 0.3rem;
+  font-weight: 600;
+}
+
+.task-target {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+}
+
+.task-target input {
+  margin-top: 0.25rem;
+}
+
+.task-target-title {
+  display: block;
+}
+
+.task-target-detail {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 /* Status messages */
 
 .notices {
