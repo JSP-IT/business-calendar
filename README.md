@@ -105,7 +105,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.7.1.zip` from the
+**From a release:** download `business-calendar-v0.7.2.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -400,7 +400,7 @@ settings, and every record also names the users who created and last changed it:
   "app": "business-calendar",
   "format": "business-calendar-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.7.1",
+  "appVersion": "0.7.2",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [{ "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": {} }],
   "data": {

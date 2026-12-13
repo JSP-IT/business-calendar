@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-13
+
+### Changed
+
+- Updated the web client's icons to @lucide/vue 1.89.0 and the server's token library to jose 6.3.1 (key resolver
+  inputs are now isolated). No visible changes.
+- Development tools: Vite 8.4.2.
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed
@@ -167,7 +175,9 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/JSP-IT/business-calendar/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/JSP-IT/business-calendar/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JSP-IT/business-calendar/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/business-calendar/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JSP-IT/business-calendar/compare/v0.4.1...v0.5.0
