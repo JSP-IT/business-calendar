@@ -341,6 +341,10 @@ describe('GET /api/suite-layer', () => {
     expect(answer.sources[4]).toEqual({ app: host, appName: host, state: 'unavailable' });
     expect(appOfUrl('http://employee-onboarding:8000')).toBe('employee-onboarding');
     expect(appOfUrl('https://checklists.example.com')).toBe('business-checklists');
+    expect(appOfUrl('http://equipment:8080')).toBe('equipment-checkout');
+    expect(appOfUrl('http://handovers:8080')).toBe('handover-log');
+    expect(appOfUrl('https://cashflow.example.com')).toBe('cashflow-planner');
+    expect(appOfUrl('http://cashflow-planner:8080')).toBe('cashflow-planner');
     expect(appOfUrl('https://intranet.example.com:8443/meetings')).toBe('intranet.example.com:8443');
   });
 

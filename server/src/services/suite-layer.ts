@@ -19,6 +19,9 @@ export const SUITE_APP_NAMES: Readonly<Record<string, string>> = {
   'employee-onboarding': 'Employee Onboarding',
   'quotation-calculator': 'Quotation Calculator',
   'price-list-builder': 'Price List Builder',
+  'equipment-checkout': 'Equipment Checkout',
+  'handover-log': 'Handover Log',
+  'cashflow-planner': 'Cashflow Planner',
 };
 
 /** The host names of the suite's modules (integration contract, "Host names"), for naming an app that did not answer. */
@@ -31,6 +34,9 @@ const SUITE_HOSTS: Readonly<Record<string, string>> = {
   onboarding: 'employee-onboarding',
   quotes: 'quotation-calculator',
   pricelists: 'price-list-builder',
+  equipment: 'equipment-checkout',
+  handovers: 'handover-log',
+  cashflow: 'cashflow-planner',
   calendar: APP_ID,
 };
 
