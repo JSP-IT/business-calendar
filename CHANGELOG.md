@@ -6,6 +6,27 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- The suite bar of JSP-IT Business Suite (server mode with `SUITE_URL`): a bell next to the link back to the suite
+  shows the person's unread notifications from all the apps of the suite and links to the dashboard's notification
+  panel, and the suite administrators' messages appear as banners under the header, with "Read more" and "Dismiss".
+  A polite announcement tells screen reader users when the number grows. Finnish and English, light and dark theme.
+- `GET /api/suite-bar` and `POST /api/suite-bar/messages/{id}/dismiss` for the web client: the server asks the
+  dashboard with the signed-in person's own access token (3 seconds per call, answers checked as untrusted input and
+  kept for a minute per session) and answers 204 when there is no bar. Both are rate limited per client address.
+- New optional setting `SUITE_INTERNAL_URL`: the dashboard's address as the calendar's server reaches it (the
+  suite's compose sets `http://portal:8080`); `SUITE_URL` by default.
+
+### Changed
+
+- The person's access and refresh tokens are now kept, sealed, in the server-side session whenever single sign-on
+  is on and `SUITE_URL` or `SUITE_AGENDA_URLS` is set (before: only with `SUITE_AGENDA_URLS`). Nothing else about
+  them changes.
+- New server dependency: @fastify/rate-limit (MIT).
+
 ## [0.5.0] - 2026-12-08
 
 ### Added
@@ -116,7 +137,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/JSP-IT/business-calendar/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JSP-IT/business-calendar/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JSP-IT/business-calendar/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JSP-IT/business-calendar/compare/v0.3.0...v0.4.0

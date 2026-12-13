@@ -96,7 +96,7 @@ It works in two ways:
 **With Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.5
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.6
 ```
 
 or, from a clone of this repository, `docker compose up -d --build`.
@@ -104,7 +104,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.5.0.zip` from the
+**From a release:** download `business-calendar-v0.6.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -258,7 +258,7 @@ Then run the image with the settings, a volume for `/data` and HTTPS in front of
 ```yaml
 services:
   calendar:
-    image: ghcr.io/jsp-it/business-calendar:0.5
+    image: ghcr.io/jsp-it/business-calendar:0.6
     environment:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
@@ -390,7 +390,7 @@ settings, and every record also names the users who created and last changed it:
   "app": "business-calendar",
   "format": "business-calendar-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.5.0",
+  "appVersion": "0.6.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [{ "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": {} }],
   "data": {
