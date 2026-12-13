@@ -290,6 +290,62 @@ main:focus {
   font-weight: 600;
 }
 
+/* The suite bar: the bell next to the link back to the suite, and the administrators' messages under the header. */
+
+.suite-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.suite-bell:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.suite-bell-badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  /* Light: white on dark red; dark: dark ink on light red. Both well above 4.5:1. */
+  background: var(--danger);
+  color: var(--primary-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.suite-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.suite-banner-text {
+  margin: 0;
+  flex: 1 1 20rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.banner-info {
+  background: var(--surface-2);
+  border-bottom-color: var(--primary);
+}
+
 .sign-in-page {
   display: flex;
   justify-content: center;

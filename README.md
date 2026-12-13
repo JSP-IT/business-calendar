@@ -223,6 +223,9 @@ static host run the local mode described above. The browser asks the server whic
   the suite dashboard. Signing out also ends the single sign-on session.
 - **Other apps' deadlines:** with `SUITE_AGENDA_URLS`, the calendar can show the deadlines, meetings, bookings and
   tasks of the suite's other apps on top of the plan. See [Other apps' deadlines](#other-apps-deadlines).
+- **Notifications and messages of the suite:** with `SUITE_URL`, a bell next to the link back to the suite shows the
+  person's unread notifications, and the suite administrators' messages appear under the header. See
+  [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
 
 ### Roles
 
@@ -262,6 +265,8 @@ services:
       OIDC_CLIENT_SECRET_FILE: /run/secrets/calendar_oidc_secret
       OIDC_PROVIDER_NAME: JSP-IT Business Suite
       SUITE_URL: https://example.com
+      # Optional: the dashboard's address inside your network, for the bell and messages (default: SUITE_URL).
+      SUITE_INTERNAL_URL: http://portal.example.com
       # Optional: the other apps whose deadlines the calendar shows (their addresses inside your network).
       SUITE_AGENDA_URLS: http://checklists.example.com,http://meetings.example.com
       TRUST_PROXY: "true"
@@ -296,7 +301,8 @@ plan fills it with the seven example categories, as in local mode.
 | `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the suite bar (the bell and the administrators' messages). |
+| `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address as the calendar's server reaches it, for the suite bar (the suite's compose sets `http://portal:8080`). `http://` or `https://`; an invalid address stops the start with a message. |
 | `SUITE_AGENDA_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps whose deadlines the calendar shows, as the calendar's server reaches them. Empty or unset hides the layer; it is off without single sign-on. An invalid address stops the start with a message. See [Other apps' deadlines](#other-apps-deadlines). |
 | `DATABASE_PATH` | `/data/business-calendar.db` | SQLite database file of the shared plan. |
 | `COOKIE_SECURE` | `true` when `PUBLIC_URL` is `https://` | Mark the cookies `Secure`. |
@@ -440,7 +446,8 @@ the person's session on the server, sealed with AES-256-GCM under a key derived 
 never sent to the browser and never logged, and they are deleted with the session at sign-out or when it ends. An
 access token that expires within 30 seconds is refreshed at the provider's token endpoint (with the client id and
 secret) before a call; parallel calls of one session wait for one refresh. A session from before version 0.4.0, or
-one whose refresh is refused, gets the "sign in again" note. Without `SUITE_AGENDA_URLS` no tokens are kept.
+one whose refresh is refused, gets the "sign in again" note. Without `SUITE_AGENDA_URLS` and `SUITE_URL` no tokens
+are kept.
 
 The answer to the browser:
 
@@ -477,6 +484,34 @@ The answer to the browser:
 - `signIn`: `true` when the person has to sign in again: there is no token, its refresh failed, or an app refused
   the token (401).
 
+### Notifications and messages in the suite
+
+With `SUITE_URL` and single sign-on, the header has a **bell** next to the link back to the suite dashboard. It links
+to the dashboard's notification panel and shows the number of the person's unread notifications from all the apps
+of the suite (`99+` above 99); screen readers hear it as "Notifications, 3 unread". When the number grows while the
+page is open, a polite announcement says so. The suite administrators' **messages** (a service break, a new
+practice) appear as banners under the header, as "Notice" or "Warning" with an optional "Read more" link and a
+**Dismiss** button; a dismissed message goes away in every app of the suite.
+
+How it works: after the page has appeared, the browser asks the calendar's own server (`GET /api/suite-bar`, with
+the session cookie; at most 3 seconds), and again every five minutes while the tab is visible. The server asks the
+dashboard's `GET /api/suite-bar` with the signed-in person's own access token, kept and refreshed as described above,
+at `SUITE_INTERNAL_URL` (the dashboard's address inside the suite's network, default `SUITE_URL`). Each call has 3
+seconds, and redirects are not followed. The answer is checked as untrusted input (contract version 1, a
+non-negative count, at most 10 messages with an id, `info` or `warning`, 1 to 500 characters of text and an
+`http`/`https` link or none; the panel's address only under `SUITE_URL`) and kept for a minute per session.
+`POST /api/suite-bar/messages/{id}/dismiss` (with the session cookie and the `X-Requested-With` header) forwards a
+dismissal to the dashboard and always answers 204.
+
+When there is no bar (no `SUITE_URL`, a session without tokens, a refused refresh, or the dashboard refused, was
+too slow or answered something else), `GET /api/suite-bar` answers 204: no bell and no banners, and the link back
+to the suite stays as it is. The person is never asked to sign in for the bar. Both routes are rate limited per
+client address.
+
+The calendar has no notifications of its own for the suite's bell: the people responsible for activities are names
+in the plan, not users who sign in, so nothing in the plan is addressed to one person. `GET /api/suite/notifications`
+answers 404, which the dashboard reads as "no notifications".
+
 ### API
 
 The browser uses a small JSON API. Every change needs the session cookie and the header
@@ -493,6 +528,7 @@ access token instead of the cookie and need no such header.
 | `DELETE /api/<kind>/<id>` | editor | Deletes one |
 | `GET /api/backup`, `POST /api/backup` | viewer, admin | Exports or imports a backup |
 | `GET /api/suite-layer?from=&to=` | viewer | Other apps' deadlines for the range shown (with `SUITE_AGENDA_URLS` only) |
+| `GET /api/suite-bar`, `POST /api/suite-bar/messages/<id>/dismiss` | viewer | The suite bar: the bell's count and the administrators' messages (204 when there is none); dismissing a message |
 | `GET /api/suite/summary`, `GET /api/suite/feed`, `GET /api/suite/agenda` | viewer (bearer token) | The suite dashboard and agenda |
 | `GET /api/suite/demo`, `POST /api/suite/demo`, `DELETE /api/suite/demo` | viewer, admin, admin (bearer token) | Whether demo data is there; adding and removing it |
 | `GET /api/suite/export`, `GET /api/suite/import`, `POST /api/suite/import` | admin (bearer token) | Moving the plan to another suite installation |
@@ -572,8 +608,9 @@ Project layout:
 | `src/components`, `src/pages` | Vue user interface |
 | `src/i18n` | Finnish and English texts |
 | `src/suite-layer.js` | The layer of other apps' deadlines in the browser |
-| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions and the person's provider tokens, the data API, backups, the suite endpoints (summary, feed, agenda, demo data, export and import) and the layer of other apps' deadlines. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
-| `server/test` | Server tests, with a stand-in OpenID Connect provider and stand-in suite apps |
+| `src/suite-bar.js` | The suite bar in the browser: the bell and the administrators' messages |
+| `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions and the person's provider tokens, the data API, backups, the suite endpoints (summary, feed, agenda, demo data, export and import), the layer of other apps' deadlines and the suite bar. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
+| `server/test` | Server tests, with a stand-in OpenID Connect provider, stand-in suite apps and a stand-in dashboard |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
 
 ## Security

@@ -35,6 +35,12 @@ export interface Config {
   /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
   /**
+   * Address of the dashboard for calls from this server (the suite bar: the bell's count of unread notifications and
+   * the administrators' messages): SUITE_INTERNAL_URL, else SUITE_URL. Null without SUITE_URL or without single
+   * sign-on: there is no bar then.
+   */
+  suiteInternalUrl: string | null;
+  /**
    * Internal base URLs of the other apps whose agenda the calendar shows as a layer (SUITE_AGENDA_URLS), without
    * trailing slashes. Empty hides the layer; it is also off in local mode.
    */
@@ -154,10 +160,11 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
  * Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). Server mode has no password
  * sign-in at all, so it cannot start without a complete single sign-on configuration.
  */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteAgendaUrls'> {
+function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteAgendaUrls'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
+  const suiteInternalUrl = baseUrl('SUITE_INTERNAL_URL', env.SUITE_INTERNAL_URL, errors);
   const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
   const agenda = agendaUrls(env.SUITE_AGENDA_URLS, publicUrl, errors);
@@ -176,7 +183,14 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'o
   }
   if (errors.length) throw new Error(`Invalid configuration: ${errors.join('; ')}`);
   // Calls to other apps use the signed-in person's token: without single sign-on there is none.
-  return { mode: oidc ? 'server' : 'local', publicUrl, oidc, suiteUrl, suiteAgendaUrls: oidc ? agenda : [] };
+  return {
+    mode: oidc ? 'server' : 'local',
+    publicUrl,
+    oidc,
+    suiteUrl,
+    suiteInternalUrl: oidc && suiteUrl ? (suiteInternalUrl ?? suiteUrl) : null,
+    suiteAgendaUrls: oidc ? agenda : [],
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

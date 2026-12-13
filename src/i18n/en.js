@@ -211,6 +211,12 @@ export const en = {
   'signIn.signOut': 'Sign out',
   'suite.link': 'JSP-IT Business Suite',
   'suite.back': 'Back to JSP-IT Business Suite',
+  // The suite bar: the bell and the administrators' messages.
+  'suiteBar.notifications': 'Notifications',
+  'suiteBar.info': 'Notice',
+  'suiteBar.warning': 'Warning',
+  'suiteBar.readMore': 'Read more',
+  'suiteBar.dismiss': 'Dismiss',
   'role.viewer': 'Viewer',
   'role.editor': 'Editor',
   'role.admin': 'Administrator',

@@ -26,6 +26,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ServerContex
       sso: { providerName: ctx.oidc.settings.providerName },
       suiteUrl: config.suiteUrl,
       suiteLayer: config.suiteAgendaUrls.length > 0,
+      // The suite bar (bell and messages) may be shown: SUITE_URL with single sign-on. The page asks /api/suite-bar.
+      suiteBar: ctx.suiteBar !== null,
       ssoAuto,
       signedOut,
     };
@@ -39,6 +41,7 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ServerContex
       // The person's provider tokens go with the session row.
       deleteSession(ctx.db, req.sessionToken);
       ctx.suite?.cache.forget(sessionKey(req.sessionToken));
+      ctx.suiteBar?.forget(req.sessionToken);
     }
     // The provider returns to the app's start page; the client shows a notice there instead of signing in again.
     reply.header('Set-Cookie', [sessionCookie('', config, 0), flagCookie(SIGNED_OUT_COOKIE, '1', config, 600)]);

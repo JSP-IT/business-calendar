@@ -6,6 +6,8 @@ import type { OidcClient, PendingLogins } from './auth/oidc.ts';
 import { ROLES, SESSION_COOKIE, type Role, type SessionUser } from './auth/sessions.ts';
 import type { RecordStore } from './services/records.ts';
 import type { SuiteCalls } from './routes/suite-layer.ts';
+import type { SessionTokens } from './auth/tokens.ts';
+import type { SuiteBar } from './services/suite-bar.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -26,6 +28,13 @@ export interface ServerContext {
   pendingLogins: PendingLogins;
   /** Calls to other apps of the suite with the person's tokens; null without SUITE_AGENDA_URLS. */
   suite: SuiteCalls | null;
+  /**
+   * The person's provider tokens, kept with the session for calls to other apps and to the dashboard; null when the
+   * calendar makes no such calls (neither SUITE_AGENDA_URLS nor SUITE_URL).
+   */
+  tokens: SessionTokens | null;
+  /** The suite bar (the bell's count and the administrators' messages) from the dashboard; null without SUITE_URL. */
+  suiteBar: SuiteBar | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

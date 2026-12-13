@@ -211,6 +211,12 @@ export const fi = {
   'signIn.signOut': 'Kirjaudu ulos',
   'suite.link': 'JSP-IT Business Suite',
   'suite.back': 'Takaisin JSP-IT Business Suiteen',
+  // The suite bar: the bell and the administrators' messages.
+  'suiteBar.notifications': 'Ilmoitukset',
+  'suiteBar.info': 'Tiedote',
+  'suiteBar.warning': 'Varoitus',
+  'suiteBar.readMore': 'Lue lisää',
+  'suiteBar.dismiss': 'Sulje',
   'role.viewer': 'Katselija',
   'role.editor': 'Muokkaaja',
   'role.admin': 'Ylläpitäjä',

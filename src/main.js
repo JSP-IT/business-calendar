@@ -53,6 +53,7 @@ async function startServer(config) {
   session.suiteUrl = safeUrl(status.suiteUrl) ?? config.suiteUrl;
   session.providerName = status.sso?.providerName ?? config.providerName;
   if (typeof status.suiteLayer === 'boolean') session.suiteLayer = status.suiteLayer;
+  session.suiteBar = status.suiteBar === true;
   try {
     return screen(App, { store: await Store.open(language.value, new RemoteDatabase({ role: status.user.role, language: language.value })) });
   } catch (err) {

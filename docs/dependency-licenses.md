@@ -23,12 +23,13 @@ ESLint, Vue Test Utils, jsdom, fake-indexeddb, Playwright) are not distributed.
 ## Server (container image)
 
 The server (`server/`) runs in the container image in both modes. Its direct dependencies are Fastify,
-@fastify/static, openid-client, jose and zod; SQLite is the `node:sqlite` module built into Node.js, so there are no
-native add-ons.
+@fastify/static, @fastify/rate-limit, openid-client, jose and zod; SQLite is the `node:sqlite` module built into
+Node.js, so there are no native add-ons. Version 0.6.0 added @fastify/rate-limit (MIT) for the suite bar's routes;
+the only new package it brings is ip-address (MIT).
 
 | License | Packages | Compatible with MIT distribution |
 |---|---|---|
-| MIT | fastify and its @fastify/* packages (accept-negotiator, ajv-compiler, deepmerge, error, fast-json-stringify-compiler, forwarded, merge-json-schemas, proxy-addr, send, static), openid-client, oauth4webapi, jose, zod, pino and its packages, ajv, ajv-formats, avvio, find-my-way and the other small packages Fastify uses (cookie, content-disposition, http-errors, mime, rfdc and others) | Yes |
+| MIT | fastify and its @fastify/* packages (accept-negotiator, ajv-compiler, deepmerge, error, fast-json-stringify-compiler, forwarded, merge-json-schemas, proxy-addr, rate-limit, send, static), openid-client, oauth4webapi, jose, zod, pino and its packages, ajv, ajv-formats, avvio, find-my-way, ip-address and the other small packages Fastify uses (cookie, content-disposition, http-errors, mime, rfdc and others) | Yes |
 | ISC | fastq, semver, split2, inherits, setprototypeof, picocolors | Yes (permissive, MIT-equivalent) |
 | BSD-3-Clause | fast-uri, light-my-request, secure-json-parse | Yes (keep the notice) |
 | BlueOak-1.0.0 | glob, minimatch, path-scurry, lru-cache, minipass, @isaacs/nonrecursive-glob-match (used by @fastify/static) | Yes (permissive, MIT-equivalent) |
