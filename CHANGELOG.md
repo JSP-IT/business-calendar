@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-13
+
+### Fixed
+
+- The suite layer names Equipment Checkout, Handover Log and Cashflow Planner by their names instead of their ids,
+  or their addresses when they do not answer.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added
