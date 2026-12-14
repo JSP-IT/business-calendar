@@ -17,6 +17,9 @@ beforeAll(async () => {
   writeFileSync(join(clientDir, 'index.html'), '<!doctype html><div id="app"></div><script type="module" src="./assets/index-abc123.js"></script>');
   writeFileSync(join(clientDir, 'assets', 'index-abc123.js'), 'console.log(1)');
   writeFileSync(join(clientDir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  // The build's own answer for static hosts (public/api/config).
+  mkdirSync(join(clientDir, 'api'));
+  writeFileSync(join(clientDir, 'api', 'config'), '{"mode":"local"}\n');
 });
 afterAll(async () => {
   await provider.close();
@@ -106,6 +109,15 @@ describe('local mode', () => {
 });
 
 describe('serving the web client', () => {
+  it("answers GET /api/config itself, not with the build's file for static hosts", async () => {
+    const local = await makeApp(null, undefined, { clientDir });
+    expect((await local.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'local' });
+    await local.app.close();
+    const server = await makeApp(provider, undefined, { clientDir });
+    expect((await server.app.inject({ method: 'GET', url: '/api/config' })).json()).toMatchObject({ mode: 'server' });
+    await server.app.close();
+  });
+
   it('caches hashed assets for a year and answers 404 for missing files', async () => {
     for (const p of [null, provider]) {
       const t = await makeApp(p, undefined, { clientDir });

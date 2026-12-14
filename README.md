@@ -203,7 +203,8 @@ in its tokens.
 
 Server mode is on when `OIDC_ISSUER` is set. Without it nothing changes: the image, the release archives and any
 static host run the local mode described above. The browser asks the server which mode it runs in
-(`GET /api/config`); a static host answers 404, which means local mode.
+(`GET /api/config`); on a static host the build's own file `api/config` answers local mode (a host without it
+answers 404, which also means local mode).
 
 ### What changes for the people who use it
 

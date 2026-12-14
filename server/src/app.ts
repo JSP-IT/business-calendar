@@ -188,6 +188,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await app.register(fastifyStatic, {
       root: config.clientDir,
       wildcard: false,
+      // The build's api/config answers local mode on a plain static host; here the route above answers instead.
+      globIgnore: ['api/**'],
       index: false,
       cacheControl: false,
       setHeaders: (res, path) => {
