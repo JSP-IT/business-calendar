@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/business-calendar)](https://github.com/JSP-IT/business-calendar/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Business Calendar also works on its own, as described below.
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Business Calendar also works on its own, as described below.
 
 Plan the business year on an **annual planning wheel**. Business Calendar helps a small business keep track of the
 things that come round every month and every year: tax and payroll deadlines, financial statements, campaigns,
