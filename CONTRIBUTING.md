@@ -62,7 +62,8 @@ or styles, and Docker smoke tests in local and server mode.
   the planning wheel that can be clicked must also be reachable with the keyboard and have a text label.
 - **Dependencies:** only add a dependency when it is clearly needed. Its licence must be on the allow list in
   `scripts/check-licenses.mjs`.
-- **Screenshots:** when the user interface changes visibly, update them with `scripts/screenshots.mjs`.
+- **Screenshots:** when the user interface changes visibly, update them with `scripts/screenshots.mjs`. One run
+  takes the English images and their Finnish twins in `docs/screenshots/fi/` (same file names, same sample data).
 
 ## Commit messages
 
