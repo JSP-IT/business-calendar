@@ -4,6 +4,8 @@
 //   node scripts/screenshots.mjs http://localhost:4173
 // Uses the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome). Every run starts from an
 // empty browser profile, sets the clock to 14 April 2027 and loads the sample data through the user interface.
+// One run takes both languages: every English image also gets a Finnish twin with the same file name in
+// docs/screenshots/fi/, showing the same sample data in Finnish. Images named -fi are Finnish only.
 import { chromium } from 'playwright-core';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -58,39 +60,55 @@ async function downloadFrom(page, click, target) {
   console.log('saved', target.replace(/^.*[\\/]/, ''));
 }
 
-// English
+// The English set, and its Finnish twin in docs/screenshots/fi/ with the same file names, the same sample data and
+// the same steps. Only the English run writes the sample files.
 
-const en = await session('en-GB');
-await en.page.waitForSelector('.empty-state');
-await loadSamples(en.page, 'Settings', 'Load sample data');
-await save(en.page, 'wheel.png');
+const LABELS = {
+  en: { locale: 'en-GB', dir: '', settings: 'Settings', load: 'Load sample data', wheel: 'Wheel', year: 'Year', month: 'Month', templates: 'Templates', vat: 'VAT return', backup: 'Export backup' },
+  fi: { locale: 'fi-FI', dir: 'fi/', settings: 'Asetukset', load: 'Lataa esimerkkiaineisto', wheel: 'Vuosikello', year: 'Vuosi', month: 'Kuukausi', templates: 'Pohjat', vat: 'Arvonlisäveroilmoitus', backup: 'Vie varmuuskopio' },
+};
+await mkdir(`${shots}fi`, { recursive: true });
 
-await en.page.getByRole('tab', { name: 'Year' }).click();
-await save(en.page, 'year.png');
+async function mainSet(language) {
+  const l = LABELS[language];
+  const writeSamples = language === 'en';
+  const { context, page } = await session(l.locale);
+  await page.waitForSelector('.empty-state');
+  await loadSamples(page, l.settings, l.load);
+  await save(page, `${l.dir}wheel.png`);
 
-await en.page.getByRole('tab', { name: 'Month' }).click();
-await save(en.page, 'month.png');
+  await page.getByRole('tab', { name: l.year, exact: true }).click();
+  await save(page, `${l.dir}year.png`);
 
-await en.page.getByRole('tab', { name: 'Wheel' }).click();
-await en.page.locator('.upcoming .occurrence-main').filter({ hasText: 'VAT return' }).first().click();
-await en.page.waitForSelector('[role=dialog]');
-await save(en.page, 'activity.png');
-await en.page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: l.month, exact: true }).click();
+  await save(page, `${l.dir}month.png`);
 
-await downloadFrom(en.page, () => en.page.getByRole('button', { name: 'PDF' }).click(), `${samples}annual-plan-en.pdf`);
-await downloadFrom(en.page, () => en.page.getByRole('button', { name: 'iCalendar' }).click(), `${samples}annual-plan-en.ics`);
+  await page.getByRole('tab', { name: l.wheel, exact: true }).click();
+  await page.locator('.upcoming .occurrence-main').filter({ hasText: l.vat }).first().click();
+  await page.waitForSelector('[role=dialog]');
+  await save(page, `${l.dir}activity.png`);
+  await page.keyboard.press('Escape');
 
-await en.page.getByRole('link', { name: 'Templates' }).click();
-await en.page.locator('.template-card details').first().evaluate((d) => (d.open = true));
-await save(en.page, 'templates.png');
+  if (writeSamples) {
+    await downloadFrom(page, () => page.getByRole('button', { name: 'PDF' }).click(), `${samples}annual-plan-en.pdf`);
+    await downloadFrom(page, () => page.getByRole('button', { name: 'iCalendar' }).click(), `${samples}annual-plan-en.ics`);
+  }
 
-await en.page.getByRole('link', { name: 'Settings' }).click();
-await downloadFrom(en.page, () => en.page.getByRole('button', { name: 'Export backup' }).click(), `${samples}backup-en.json`);
-await en.page.evaluate(() => window.scrollTo(0, 0));
-await save(en.page, 'settings.png');
-await en.context.close();
+  await page.getByRole('link', { name: l.templates }).click();
+  await page.locator('.template-card details').first().evaluate((d) => (d.open = true));
+  await save(page, `${l.dir}templates.png`);
 
-// Finnish
+  await page.getByRole('link', { name: l.settings }).click();
+  if (writeSamples) await downloadFrom(page, () => page.getByRole('button', { name: l.backup }).click(), `${samples}backup-en.json`);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await save(page, `${l.dir}settings.png`);
+  await context.close();
+}
+
+await mainSet('en');
+await mainSet('fi');
+
+// Finnish-only images and the Finnish sample files
 
 const fi = await session('fi-FI');
 await loadSamples(fi.page, 'Asetukset', 'Lataa esimerkkiaineisto');
@@ -103,10 +121,13 @@ await fi.context.close();
 
 // Dark theme and phone
 
-const dark = await session('en-GB', desktop, 'dark');
-await loadSamples(dark.page, 'Settings', 'Load sample data');
-await save(dark.page, 'wheel-dark.png');
-await dark.context.close();
+for (const language of ['en', 'fi']) {
+  const l = LABELS[language];
+  const dark = await session(l.locale, desktop, 'dark');
+  await loadSamples(dark.page, l.settings, l.load);
+  await save(dark.page, `${l.dir}wheel-dark.png`);
+  await dark.context.close();
+}
 
 const mobile = await session('fi-FI', phone);
 await loadSamples(mobile.page, 'Asetukset', 'Lataa esimerkkiaineisto');
