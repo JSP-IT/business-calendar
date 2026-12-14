@@ -1,4 +1,5 @@
 // Server mode in the browser: choosing the mode, and the remote database under the Store, against a mocked fetch.
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { detectMode, request } from '../src/storage/api.js';
 import { RemoteDatabase, SETTINGS_KEY } from '../src/storage/remote.js';
@@ -53,6 +54,13 @@ describe('choosing the mode', () => {
       vi.stubGlobal('fetch', vi.fn(answer));
       expect(await detectMode()).toEqual({ mode: 'local' });
     }
+  });
+
+  it('ships its own answer for static hosts, so they answer local mode instead of 404', async () => {
+    const file = readFileSync('public/api/config', 'utf8');
+    expect(JSON.parse(file)).toEqual({ mode: 'local' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(file, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } })));
+    expect(await detectMode()).toEqual({ mode: 'local' });
   });
 
   it('does not fall back to local mode when the server fails', async () => {

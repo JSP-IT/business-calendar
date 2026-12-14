@@ -1,6 +1,6 @@
-// Requests to the server of server mode. In local mode the only request is GET /api/config at start-up, which a
-// static web server answers with 404 (or with a page that is not JSON): then the application keeps the plan in the
-// browser as before.
+// Requests to the server of server mode. In local mode the only request is GET /api/config at start-up. On a static
+// web server the build's own file api/config (public/api/config) answers local mode; a host without it answers 404
+// (or with a page that is not JSON), which also means local mode: the application keeps the plan in the browser.
 
 import { safeUrl } from '../session.js';
 
