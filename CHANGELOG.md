@@ -6,11 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-14
+
 ### Fixed
 
 - A static host (the release archive, nginx) no longer answers the start-up mode check `GET /api/config` with 404,
   which browsers showed as an error in the console: the build has its own `api/config` file that answers local mode.
   The Node server keeps answering the check itself.
+
+### Changed
+
+- The README screenshots now also come in Finnish (`docs/screenshots/fi/`), taken by the same script run.
+- Development tools: jsdom 31.1.0 and @types/node 26.6.12.
 
 ## [0.7.2] - 2026-12-13
 
@@ -181,7 +188,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/JSP-IT/business-calendar/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/JSP-IT/business-calendar/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/JSP-IT/business-calendar/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JSP-IT/business-calendar/compare/v0.6.0...v0.7.0
