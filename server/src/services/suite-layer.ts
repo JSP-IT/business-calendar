@@ -22,6 +22,8 @@ export const SUITE_APP_NAMES: Readonly<Record<string, string>> = {
   'equipment-checkout': 'Equipment Checkout',
   'handover-log': 'Handover Log',
   'cashflow-planner': 'Cashflow Planner',
+  'staff-manager': 'JSP-StaffManager',
+  timesheet: 'JSP-Timesheet',
 };
 
 /** The host names of the suite's modules (integration contract, "Host names"), for naming an app that did not answer. */
@@ -37,6 +39,8 @@ const SUITE_HOSTS: Readonly<Record<string, string>> = {
   equipment: 'equipment-checkout',
   handovers: 'handover-log',
   cashflow: 'cashflow-planner',
+  staff: 'staff-manager',
+  timesheet: 'timesheet',
   calendar: APP_ID,
 };
 
