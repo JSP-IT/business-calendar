@@ -92,8 +92,8 @@ describe('the bell and the banners', () => {
     expect(bell.find('svg').attributes('aria-hidden')).toBe('true');
     expect(bell.find('.suite-bell-badge').text()).toBe('3');
     expect(bell.find('.suite-bell-badge').attributes('aria-hidden')).toBe('true');
-    // The link back to the suite stays as it was, right before the bell.
-    expect(wrapper.find('.account a.nav-link').attributes('href')).toBe(`${SUITE}/`);
+    // The link back to the suite stays first in the header.
+    expect(wrapper.find('header > a:first-child').attributes('href')).toBe(`${SUITE}/`);
 
     const banners = wrapper.findAll('.suite-banner');
     expect(banners).toHaveLength(2);
@@ -162,7 +162,7 @@ describe('no bar', () => {
       const wrapper = await start(answer);
       expect(wrapper.find('.suite-bell').exists()).toBe(false);
       expect(wrapper.find('.suite-banners').exists()).toBe(false);
-      expect(wrapper.find('.account a.nav-link').attributes('href')).toBe(`${SUITE}/`);
+      expect(wrapper.find('header > a:first-child').attributes('href')).toBe(`${SUITE}/`);
       mounted.unmount();
       mounted = undefined;
     }

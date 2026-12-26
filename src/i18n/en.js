@@ -214,6 +214,7 @@ export const en = {
   'signIn.redirecting': 'Signing in…',
   'signIn.signOut': 'Sign out',
   'suite.link': 'JSP-IT Business Suite',
+  'suite.short': 'Suite',
   'suite.back': 'Back to JSP-IT Business Suite',
   // The suite bar: the bell and the administrators' messages.
   'suiteBar.notifications': 'Notifications',

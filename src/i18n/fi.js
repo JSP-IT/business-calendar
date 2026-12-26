@@ -214,6 +214,7 @@ export const fi = {
   'signIn.redirecting': 'Kirjaudutaan…',
   'signIn.signOut': 'Kirjaudu ulos',
   'suite.link': 'JSP-IT Business Suite',
+  'suite.short': 'Suite',
   'suite.back': 'Takaisin JSP-IT Business Suiteen',
   // The suite bar: the bell and the administrators' messages.
   'suiteBar.notifications': 'Ilmoitukset',

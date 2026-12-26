@@ -157,12 +157,26 @@ describe('the account in server mode', () => {
     const { wrapper } = await start('editor');
     const assign = vi.fn();
     vi.stubGlobal('location', { assign });
-    expect(wrapper.find('.account a').attributes('href')).toBe('https://suite.example.test/');
-    expect(wrapper.find('.account a').text()).toBe('JSP-IT Business Suite');
+    // The first item of the header, before the app's name, and only there.
+    const link = wrapper.find('header > :first-child');
+    expect(link.attributes('href')).toBe('https://suite.example.test/');
+    expect(link.attributes('aria-label')).toBe('JSP-IT Business Suite');
+    expect(link.text()).toContain('JSP-IT Business Suite');
+    expect(wrapper.findAll('a').filter((a) => a.attributes('href')?.startsWith('https://suite.example.test')).length).toBe(1);
     await wrapper.find('.account button').trigger('click');
     await flushPromises();
     expect(server.calls).toContain('POST /api/auth/logout');
     expect(assign).toHaveBeenCalledWith('https://auth.example.test/logout');
+  });
+
+  it('has no link to the suite without its address, or in local mode', async () => {
+    const { wrapper } = await start('editor');
+    session.suiteUrl = null;
+    await flushPromises();
+    expect(wrapper.find('header > :first-child').classes()).toContain('brand');
+    Object.assign(session, { mode: 'local', suiteUrl: 'https://suite.example.test/' });
+    await flushPromises();
+    expect(wrapper.find('header > :first-child').classes()).toContain('brand');
   });
 
   it('shows a banner with a sign-in link when the session has ended', async () => {

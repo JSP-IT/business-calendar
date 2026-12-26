@@ -197,6 +197,30 @@ a {
   text-decoration: none;
 }
 
+/* The way back to the suite, first in the header. */
+.suite-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.suite-link:hover,
+.suite-link:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Shown on narrow screens only. */
+.suite-short {
+  display: none;
+}
+
 .nav-list {
   display: flex;
   gap: 0.25rem;
@@ -262,14 +286,22 @@ main:focus {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .account-name {
   display: inline-flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 14rem;
   line-height: 1.2;
   font-size: 0.9rem;
+}
+
+.account-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .banner {
@@ -290,7 +322,7 @@ main:focus {
   font-weight: 600;
 }
 
-/* The suite bar: the bell next to the link back to the suite, and the administrators' messages under the header. */
+/* The suite bar: the bell, and the administrators' messages under the header. */
 
 .suite-bell {
   position: relative;
@@ -298,6 +330,8 @@ main:focus {
   place-items: center;
   width: 36px;
   height: 36px;
+  /* Room for the count beside the bell, so that it never covers the next item. */
+  margin-right: 0.25rem;
   flex: none;
   border-radius: 8px;
   color: var(--muted);
@@ -1644,6 +1678,66 @@ textarea {
 }
 
 /* Narrow screens */
+
+/* The header in server mode, from wide to narrow. The widths come from the longest texts, an administrator in Finnish or
+   English. The words of the save status and of the sign-out button go first (screen readers still hear them), then the
+   link back to the suite and the menu get shorter. */
+
+@media (max-width: 1240px) {
+  .app-header-server .save-status:not(.error),
+  .sign-out-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .account {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 1000px) {
+  .suite-long {
+    display: none;
+  }
+
+  .suite-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 880px) {
+  .app-header-server .nav-link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Phones: the account uses the room that is left on its row. */
+@media (max-width: 560px) {
+  .account {
+    flex: 1 1 8rem;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .view-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .view-tab {
+    flex: auto;
+    padding: 0.35rem 0.25rem;
+  }
+}
 
 @media (max-width: 1100px) {
   .calendar-layout {

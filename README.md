@@ -335,11 +335,11 @@ answers 404, which also means local mode).
 - **Failures:** when the server cannot be reached, unsaved changes stay on the page and are saved again shortly.
   When the session has ended, a banner asks the person to sign in again in a new tab; the waiting changes are
   saved when they come back.
-- The header shows the signed-in person, their role, a **Sign out** button and, with `SUITE_URL`, a link back to
-  the suite dashboard. Signing out also ends the single sign-on session.
+- With `SUITE_URL`, the header starts with a link back to the suite dashboard, **← JSP-IT Business Suite** (**← Suite**
+  on narrow screens). At the other end are the signed-in person, their role and a **Sign out** button. Signing out also ends the single sign-on session.
 - **Other apps' deadlines:** with `SUITE_AGENDA_URLS`, the calendar can show the deadlines, meetings, bookings and
   tasks of the suite's other apps on top of the plan. See [Other apps' deadlines](#other-apps-deadlines).
-- **Notifications and messages of the suite:** with `SUITE_URL`, a bell next to the link back to the suite shows the
+- **Notifications and messages of the suite:** with `SUITE_URL`, a bell in the header shows the
   person's unread notifications, and the suite administrators' messages appear under the header. See
   [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
 - **Send as a task:** with `SUITE_TASK_URLS`, an editor can send an occurrence of an activity as a task to Business
@@ -662,7 +662,7 @@ link in the task opens the occurrence's activity in the calendar (`#/activity/<i
 
 ### Notifications and messages in the suite
 
-With `SUITE_URL` and single sign-on, the header has a **bell** next to the link back to the suite dashboard. It links
+With `SUITE_URL` and single sign-on, the header has a **bell**. It links
 to the dashboard's notification panel and shows the number of the person's unread notifications from all the apps
 of the suite (`99+` above 99); screen readers hear it as "Notifications, 3 unread". When the number grows while the
 page is open, a polite announcement says so. The suite administrators' **messages** (a service break, a new
