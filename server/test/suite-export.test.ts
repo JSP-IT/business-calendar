@@ -197,7 +197,7 @@ describe('suite export', () => {
     // An own activity for a demo person, in a demo category: no responsible person, and the first real category.
     const editor = await as(t, provider, 'editor', 'maija');
     const plan = (await editor.get('/api/data')).json() as { persons: { id: string; name: string }[]; categories: { id: string; name: string }[] };
-    const demoPerson = plan.persons.find((p) => p.name === 'Mikko Laine' && p.id !== 'p2')!;
+    const demoPerson = plan.persons.find((p) => p.name === 'Juha Nieminen')!;
     const demoCategory = (t.db!.prepare("SELECT id FROM records WHERE kind = 'categories' AND demo = 1 LIMIT 1").get() as { id: string }).id;
     const own = { ...PLAN.activities[0], id: 'own2', personId: demoPerson.id, categoryId: demoCategory, done: {} };
     expect((await editor.put('/api/activities/own2', { data: own, version: 0 })).statusCode).toBe(200);
