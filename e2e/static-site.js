@@ -1,7 +1,7 @@
 // The same file as in the other browser apps of JSP-IT Business Suite (there in TypeScript).
-import { readFile } from 'node:fs/promises';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, sep } from 'node:path';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -18,14 +18,19 @@ const TYPES = {
  */
 export async function serveStatic(root) {
   const requests = [];
+  // Read once, by address: a request chooses only from these, never a path on the disk.
+  const files = new Map(
+    readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((name) => statSync(join(root, name)).isFile())
+      .map((name) => [`/${name.split(sep).join('/')}`, readFileSync(join(root, name))]),
+  );
   const server = createServer((req, res) => {
     const path = decodeURIComponent((req.url ?? '/').split('?')[0]);
     requests.push(`${req.method} ${path}`);
     const file = path === '/' ? '/index.html' : path;
-    readFile(join(root, normalize(file))).then(
-      (content) => res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(content),
-      () => res.writeHead(404).end(),
-    );
+    const content = files.get(file);
+    if (content) res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(content);
+    else res.writeHead(404).end();
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   return {
