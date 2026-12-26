@@ -5,8 +5,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { APP_ID } from '../config.ts';
 import { atLeast, parse, parseCookies, sessionCookie, type ServerContext } from '../http.ts';
 import { linkIdentity } from '../auth/link.ts';
-import { OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
-import { createSession, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
+import { LogoutTokenError, OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
+import { createSession, endProviderSessions, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type Lang, type SsoError } from '../auth/sso-messages.ts';
 import { formatInZone, serverTimeZone } from '../services/dates.ts';
 import { addDemo } from '../services/demo.ts';
@@ -37,6 +37,43 @@ function sameString(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/**
+ * Signing out of JSP-IT Business Suite, or of any app of it, ends this app's sessions too: the provider (Keycloak) posts
+ * a signed logout token here, usually at the app's internal address (OpenID Connect Back-Channel Logout 1.0). The
+ * signature is the authorization, so there are no cookies and no CSRF header. No rate limit either: the provider is one
+ * address for everyone, and refusing it would leave people signed in.
+ */
+async function registerBackchannelLogout(app: FastifyInstance, ctx: ServerContext): Promise<void> {
+  // Only a form of at most 64 KB; everything else is an invalid request.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, done) =>
+    done(null, new URLSearchParams(String(body))),
+  );
+  app.setErrorHandler((err: { statusCode?: number }, req, reply) => {
+    const ours = !err.statusCode || err.statusCode >= 500;
+    if (ours) req.log.error(err);
+    return reply.status(ours ? 500 : 400).send({ error: ours ? 'internal' : 'invalid_request' });
+  });
+
+  app.post('/auth/oidc/backchannel-logout', { onRequest: async (_req, reply) => void reply.header('Cache-Control', 'no-store') }, async (req, reply) => {
+    const token = req.body instanceof URLSearchParams ? req.body.get('logout_token') : null;
+    if (!token) return reply.status(400).send({ error: 'invalid_request' });
+    try {
+      const ended = endProviderSessions(ctx.db, await ctx.oidc.verifyLogoutToken(token));
+      req.log.info({ ended }, 'signed out by the provider');
+      return reply.status(200).send();
+    } catch (err) {
+      if (err instanceof LogoutTokenError) {
+        req.log.warn({ reason: err.message }, 'logout token refused');
+        return reply.status(400).send({ error: 'invalid_request' });
+      }
+      if (!(err instanceof OidcUnavailableError)) throw err;
+      req.log.warn({ reason: err.message }, 'logout token could not be checked');
+      return reply.status(503).send({ error: 'unavailable' });
+    }
+  });
+}
+
 export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext): Promise<void> {
   const policy = { idleMinutes: ctx.config.sessionIdleMinutes, maxHours: ctx.config.sessionMaxHours };
   const maxAge = ctx.config.sessionMaxHours * 3600;
@@ -49,6 +86,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     const lang = pickLang(req.headers['accept-language']);
     return reply.status(status).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(ssoErrorPage(error, lang, APP_NAMES[lang]));
   };
+
+  // In a scope of its own: only this route takes a form.
+  await app.register(async (scope) => registerBackchannelLogout(scope, ctx));
 
   app.get('/auth/oidc/error.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(SSO_ERROR_CSS));
 

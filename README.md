@@ -336,7 +336,10 @@ answers 404, which also means local mode).
   When the session has ended, a banner asks the person to sign in again in a new tab; the waiting changes are
   saved when they come back.
 - With `SUITE_URL`, the header starts with a link back to the suite dashboard, **← JSP-IT Business Suite** (**← Suite**
-  on narrow screens). At the other end are the signed-in person, their role and a **Sign out** button. Signing out also ends the single sign-on session.
+  on narrow screens). At the other end are the signed-in person, their role and a **Sign out** button. Signing out also
+  ends the single sign-on session. The other way round, signing out of the suite or of another app of it ends the
+  calendar's session in that browser too, when the provider is [set up](#running-it) to tell the calendar.
+  An open page then asks to sign in again.
 - **Other apps' deadlines:** with `SUITE_AGENDA_URLS`, the calendar can show the deadlines, meetings, bookings and
   tasks of the suite's other apps on top of the plan. See [Other apps' deadlines](#other-apps-deadlines).
 - **Notifications and messages of the suite:** with `SUITE_URL`, a bell in the header shows the
@@ -370,7 +373,10 @@ Register the application at the provider as a confidential client (in the suite 
 - client id `business-calendar` (or set `OIDC_CLIENT_ID`);
 - redirect URI `PUBLIC_URL/auth/oidc/callback` and post-logout redirect URI `PUBLIC_URL/`;
 - the authorization code flow with PKCE (`S256`) and the scopes `openid profile email`;
-- client roles `viewer`, `editor` and `admin` in `resource_access.<client id>.roles`.
+- client roles `viewer`, `editor` and `admin` in `resource_access.<client id>.roles`;
+- for signing out everywhere at once, the back-channel logout URL `<address>/auth/oidc/backchannel-logout` with the
+  session id included (in Keycloak, **Backchannel logout session required**), where `<address>` is one at which the
+  provider reaches this app: `PUBLIC_URL`, or an internal address such as `http://calendar:8080`.
 
 Then run the image with the settings, a volume for `/data` and HTTPS in front of it:
 
@@ -700,6 +706,7 @@ access token instead of the cookie and need no such header.
 | `GET /api/config` | – | The mode, and in server mode the provider name, the suite address, whether the layer of other apps' deadlines is on and whether activities can be sent as tasks |
 | `GET /api/auth/status`, `POST /api/auth/logout` | – | The signed-in person; signing out |
 | `GET /auth/oidc/login?next=<path>`, `GET /auth/oidc/callback` | – | Single sign-on |
+| `POST /auth/oidc/backchannel-logout` with `logout_token` | the provider's signed logout token | Ends the sessions of that sign-in (OpenID Connect Back-Channel Logout) |
 | `GET /api/data` | viewer | The whole plan, with the version of every record |
 | `PUT /api/<kind>/<id>` with `{data, version}` | editor | Saves a category, person, activity or template; 409 with the current record when someone else changed it first |
 | `DELETE /api/<kind>/<id>` | editor | Deletes one |

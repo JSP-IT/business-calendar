@@ -5,7 +5,7 @@ import { join, sep } from 'node:path';
 import { ZodError } from 'zod';
 import type { Config } from './config.ts';
 import type { Db } from './db/database.ts';
-import { resolveSession, SESSION_COOKIE } from './auth/sessions.ts';
+import { fillSessionSids, resolveSession, SESSION_COOKIE } from './auth/sessions.ts';
 import { OidcClient, PendingLogins } from './auth/oidc.ts';
 import { CSRF_HEADER, CSRF_VALUE, HttpError, parseCookies, type ServerContext } from './http.ts';
 import { localDate } from './services/dates.ts';
@@ -73,7 +73,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.addHook('onSend', async (req, reply, payload) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) reply.header(k, v);
     if (server && config.cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000');
-    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+    if (req.url.startsWith('/api/') || req.url.startsWith('/auth/')) reply.header('Cache-Control', 'no-store');
     return payload;
   });
 
@@ -117,6 +117,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   if (server) {
     const oidc = new OidcClient(config.oidc!);
+    fillSessionSids(db!);
     // The person's tokens are kept only when the calendar calls other apps (SUITE_AGENDA_URLS, SUITE_TASK_URLS) or the
     // dashboard (the suite bar, SUITE_URL) with them.
     const tokens =
