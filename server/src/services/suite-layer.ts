@@ -5,26 +5,10 @@
 //
 // Answers from other apps are untrusted input: their shape, types and lengths are checked, text is cleaned of control
 // characters (the web client shows it escaped, as all text), and only http(s) addresses are passed on as links.
+import { appName, isKnownApp } from '../../../src/domain/app-names.js';
 import { addDays } from '../../../src/domain/dates.js';
 import { APP_ID } from '../config.ts';
 import { formatInZone } from './dates.ts';
-
-/** The JSP-IT apps by id, with their names as the layer shows them. Other apps are shown by their id. */
-export const SUITE_APP_NAMES: Readonly<Record<string, string>> = {
-  'business-checklists': 'Business Checklists',
-  'meeting-minutes': 'Meeting Minutes',
-  'office-booking': 'Office Booking',
-  'contract-reminder': 'Contract Reminder',
-  'document-expiry-tracker': 'Document Expiry Tracker',
-  'employee-onboarding': 'Employee Onboarding',
-  'quotation-calculator': 'Quotation Calculator',
-  'price-list-builder': 'Price List Builder',
-  'equipment-checkout': 'Equipment Checkout',
-  'handover-log': 'Handover Log',
-  'cashflow-planner': 'Cashflow Planner',
-  'staff-manager': 'JSP-StaffManager',
-  timesheet: 'JSP-Timesheet',
-};
 
 /** The host names of the suite's modules (integration contract, "Host names"), for naming an app that did not answer. */
 const SUITE_HOSTS: Readonly<Record<string, string>> = {
@@ -96,16 +80,11 @@ const ITEM_ID_RE = /^[A-Za-z0-9_.:-]{1,80}$/;
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/i;
 const TONES: readonly Tone[] = ['neutral', 'good', 'warning', 'danger'];
 
-/** The name shown for an app id. */
-export function appName(app: string): string {
-  return SUITE_APP_NAMES[app] ?? app;
-}
-
 /** The app an address most likely belongs to, for naming it when it did not answer: by its host name. */
 export function appOfUrl(base: string): string {
   const url = new URL(base);
   const first = url.hostname.toLowerCase().split('.')[0] ?? '';
-  if (first in SUITE_APP_NAMES || first === APP_ID) return first;
+  if (isKnownApp(first)) return first;
   return SUITE_HOSTS[first] ?? url.host;
 }
 
@@ -145,15 +124,15 @@ export function safeLink(value: unknown): string | null {
 
 /**
  * Checks an app's agenda answer for a part of the range. Returns the app's id and its valid items, the times put in
- * the calendar's time zone; null when the answer is not a contract 1 agenda at all. Items that are not valid, are not
- * agenda items or fall outside the part are left out one by one.
+ * the calendar's time zone and the app named in the language `lang`; null when the answer is not a contract 1 agenda
+ * at all. Items that are not valid, are not agenda items or fall outside the part are left out one by one.
  */
-export function readAgenda(body: unknown, part: { from: string; to: string }, tz: string): { app: string; items: LayerItem[] } | null {
+export function readAgenda(body: unknown, part: { from: string; to: string }, tz: string, lang: string): { app: string; items: LayerItem[] } | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
   if (b.contract !== 1 || typeof b.app !== 'string' || !APP_ID_RE.test(b.app) || !Array.isArray(b.items)) return null;
   const app = b.app;
-  const name = appName(app);
+  const name = appName(app, lang);
   const items: LayerItem[] = [];
   for (const raw of b.items.slice(0, MAX_ANSWER_ITEMS)) {
     if (!raw || typeof raw !== 'object') continue;
@@ -258,7 +237,7 @@ export class SuiteLayer {
     } catch {
       return { state: 'unavailable', reason: 'body' };
     }
-    const agenda = readAgenda(body, part, tz);
+    const agenda = readAgenda(body, part, tz, lang);
     return agenda ? { state: 'ok', ...agenda } : { state: 'unavailable', reason: 'shape' };
   }
 
@@ -293,7 +272,7 @@ export class SuiteLayer {
       if (result.state === 'signIn') signIn = true;
       const state: SourceState = result.state === 'signIn' ? 'unavailable' : result.state;
       const existing = sources.find((s) => s.app === result.app);
-      if (!existing) sources.push({ app: result.app, appName: appName(result.app), state });
+      if (!existing) sources.push({ app: result.app, appName: appName(result.app, lang), state });
       else if (existing.state !== 'ok' && state === 'ok') existing.state = 'ok';
       for (const item of result.items) {
         const key = `${item.app}\n${item.id}`;

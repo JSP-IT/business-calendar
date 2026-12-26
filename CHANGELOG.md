@@ -20,6 +20,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The app follows the language chosen in JSP-IT Business Suite: it opens in that language and stays in it. Changing the
+  language in the app's settings changes it in the whole suite.
 - The pages, the templates among them, no longer scroll sideways on narrow phones, and the header fits at every width.
 - The dashboard's Today in JSP-IT Business Suite now lists every overdue activity that the card's number counts (up to 84
   days back). Before, an overdue activity was listed only if it was marked as a deadline. Activities that are due today
@@ -27,8 +29,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and has
-  a shorter text on narrow screens.
+- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and
+  always says **Business Suite**. On narrow screens it is on a thin row of its own above the app's name. The app's
+  other texts call the suite Business Suite too, in both languages.
+- In Finnish, the calendar and the other apps of JSP-IT Business Suite are called by their Finnish names everywhere, as
+  here *Vuosikello*, also in the other apps' deadlines and in sent tasks. Earlier the names were partly in English.
+- In the calendar, JSP-StaffManager is now called Staff Manager and JSP-Timesheet is called Timesheet.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
   protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
   and checks that nothing is sent anywhere.

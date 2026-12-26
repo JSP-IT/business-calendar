@@ -13,6 +13,7 @@ date and an optional **monthly or yearly repeat**. Mark each occurrence **done**
 **coming up**, and look at the plan as a **wheel**, a **year**, a **quarter** or a **month**. Start from the
 **ready-made annual plan** for a small business, save your own year as a **template**, and **export** the plan as a
 **PDF** or an **iCalendar** file. The interface is in **Finnish and English**, with **light and dark themes**.
+In Finnish the app is called *Vuosikello*.
 
 It works on its own, without a server, an account or any other application: the plan stays in your own browser. An
 organisation can also share one plan on its own server with single sign-on. See
@@ -220,10 +221,10 @@ application.
 |---|---|---|---|
 | [Business Checklists](https://github.com/JSP-IT/business-checklists) | [An activity as a task](#sending-activities-as-tasks) | **Out:** title, description, date, a link back and the assignee's email address. **In:** the task's status | `SUITE_TASK_URLS`; editor or administrator here, and a role there that may add tasks |
 | [Employee Onboarding](https://github.com/JSP-IT/employee-onboarding) | [An activity as a task](#sending-activities-as-tasks) of an onboarding | The same as above | `SUITE_TASK_URLS`; editor or administrator here, and the right to that onboarding there |
-| Business Checklists, Meeting Minutes, Office Booking, Contract Reminder, Document Expiry Tracker, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner and JSP-StaffManager | [Their deadlines and events on the calendar](#other-apps-deadlines) | **In:** title, time, status and a link. Shown only, never saved in the plan | `SUITE_AGENDA_URLS`, and a role in the other app |
+| Business Checklists, Meeting Minutes, Office Booking, Contract Reminder, Document Expiry Tracker, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner and Staff Manager | [Their deadlines and events on the calendar](#other-apps-deadlines) | **In:** title, time, status and a link. Shown only, never saved in the plan | `SUITE_AGENDA_URLS`, and a role in the other app |
 | [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Coming activities as topics of a meeting | **Out:** the activities of the chosen days | `SUITE_AGENDA_URLS` in Meeting Minutes, nothing here |
 | [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Numbers and the day's activities](#jsp-it-business-suite-dashboard) | **Out:** the numbers of activities, and the activities by day | Single sign-on of the suite |
-| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications and the messages. **Out:** that a message was dismissed | `SUITE_URL` |
+| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications, the messages and the person's language. **Out:** that a message was dismissed, and the language the person chose here | `SUITE_URL` |
 | JSP-IT Business Suite dashboard | Example data, and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
 | Any program | Files | **Out:** iCalendar, PDF and JSON backup. **In:** JSON backup | None; works also in local mode |
 
@@ -329,14 +330,15 @@ answers 404, which also means local mode).
   server and shared by everyone. Changes are saved a moment after they are made, as in local mode, and the
   header shows when they are saved. Coming back to the tab shows what others have changed meanwhile.
 - **Personal settings:** the language, the theme and the number of upcoming days are each person's own and stay in
-  their browser.
+  their browser. With `SUITE_URL`, the language is the one the person has chosen in JSP-IT Business Suite, and a
+  choice in the calendar's settings changes it in the whole suite.
 - **Conflicts:** when two people change the same activity at the same time, the second save is refused and that
   person sees "Someone else changed this; showing the latest version." with the other person's change.
 - **Failures:** when the server cannot be reached, unsaved changes stay on the page and are saved again shortly.
   When the session has ended, a banner asks the person to sign in again in a new tab; the waiting changes are
   saved when they come back.
-- With `SUITE_URL`, the header starts with a link back to the suite dashboard, **← JSP-IT Business Suite** (**← Suite**
-  on narrow screens). At the other end are the signed-in person, their role and a **Sign out** button. Signing out also
+- With `SUITE_URL`, the header starts with a link back to the suite dashboard, **← Business Suite** (on
+  narrow screens on a row of its own). At the other end are the signed-in person, their role and a **Sign out** button. Signing out also
   ends the single sign-on session. The other way round, signing out of the suite or of another app of it ends the
   calendar's session in that browser too, when the provider is [set up](#running-it) to tell the calendar.
   An open page then asks to sign in again.
@@ -388,7 +390,7 @@ services:
       PUBLIC_URL: https://calendar.example.com
       OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
       OIDC_CLIENT_SECRET_FILE: /run/secrets/calendar_oidc_secret
-      OIDC_PROVIDER_NAME: JSP-IT Business Suite
+      OIDC_PROVIDER_NAME: Business Suite
       SUITE_URL: https://example.com
       # Optional: the dashboard's address inside your network, for the bell and messages (default: SUITE_URL).
       SUITE_INTERNAL_URL: http://portal.example.com
@@ -428,7 +430,7 @@ plan fills it with the seven example categories, as in local mode.
 | `PUBLIC_URL` | – | The application's public address, for example `https://calendar.example.com`. Required in server mode: the sign-in addresses and the links on the suite dashboard are built from it. |
 | `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the suite bar (the bell and the administrators' messages). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address as the calendar's server reaches it, for the suite bar (the suite's compose sets `http://portal:8080`). `http://` or `https://`; an invalid address stops the start with a message. |
 | `SUITE_AGENDA_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps whose deadlines the calendar shows, as the calendar's server reaches them. Empty or unset hides the layer; it is off without single sign-on. An invalid address stops the start with a message. See [Other apps' deadlines](#other-apps-deadlines). |
@@ -685,6 +687,12 @@ non-negative count, at most 10 messages with an id, `info` or `warning`, 1 to 50
 `POST /api/suite-bar/messages/{id}/dismiss` (with the session cookie and the `X-Requested-With` header) forwards a
 dismissal to the dashboard and always answers 204.
 
+The suite has one **language** for a person. The dashboard's links to `/auth/oidc/login` have `lang=fi` or `lang=en`: the
+calendar sends it to the sign-in service as `ui_locales`, and the first page is already in it. The bar's answer has the
+language too, and an open page changes to it in place. When the person changes the language in the calendar's
+settings, `PUT /api/suite-bar/language` tells it to the dashboard with the person's own token; if that fails, the
+calendar still changes. The language is only ever saved in the person's own browser, never in the shared plan.
+
 When there is no bar (no `SUITE_URL`, a session without tokens, a refused refresh, or the dashboard refused, was
 too slow or answered something else), `GET /api/suite-bar` answers 204: no bell and no banners, and the link back
 to the suite stays as it is. The person is never asked to sign in for the bar. Both routes are rate limited per
@@ -705,7 +713,7 @@ access token instead of the cookie and need no such header.
 |---|---|---|
 | `GET /api/config` | – | The mode, and in server mode the provider name, the suite address, whether the layer of other apps' deadlines is on and whether activities can be sent as tasks |
 | `GET /api/auth/status`, `POST /api/auth/logout` | – | The signed-in person; signing out |
-| `GET /auth/oidc/login?next=<path>`, `GET /auth/oidc/callback` | – | Single sign-on |
+| `GET /auth/oidc/login?next=<path>&lang=<fi or en>`, `GET /auth/oidc/callback` | – | Single sign-on |
 | `POST /auth/oidc/backchannel-logout` with `logout_token` | the provider's signed logout token | Ends the sessions of that sign-in (OpenID Connect Back-Channel Logout) |
 | `GET /api/data` | viewer | The whole plan, with the version of every record |
 | `PUT /api/<kind>/<id>` with `{data, version}` | editor | Saves a category, person, activity or template; 409 with the current record when someone else changed it first |
@@ -715,7 +723,7 @@ access token instead of the cookie and need no such header.
 | `GET /api/suite-tasks/targets` | editor | Where an occurrence can be sent as a task, per app (with `SUITE_TASK_URLS` only) |
 | `POST /api/activities/<id>/suite-task` with `{date, app, target}` | editor | Sends an occurrence as a task; `{state, task}`, where `state` is `ok`, `sign_in`, `forbidden`, `unsupported`, `unavailable`, `not_found` or `unknown_app` |
 | `POST /api/suite-tasks/status` | editor | Asks the other apps how the sent tasks are doing; `{signIn, changed}` |
-| `GET /api/suite-bar`, `POST /api/suite-bar/messages/<id>/dismiss` | viewer | The suite bar: the bell's count and the administrators' messages (204 when there is none); dismissing a message |
+| `GET /api/suite-bar`, `POST /api/suite-bar/messages/<id>/dismiss`, `PUT /api/suite-bar/language` with `{language}` | viewer | The suite bar: the bell's count and the administrators' messages (204 when there is none); dismissing a message; telling the suite the language the person chose |
 | `GET /api/suite/summary`, `GET /api/suite/feed`, `GET /api/suite/agenda` | viewer (bearer token) | The suite dashboard and agenda |
 | `GET /api/suite/demo`, `POST /api/suite/demo`, `DELETE /api/suite/demo` | viewer, admin, admin (bearer token) | Whether demo data is there; adding and removing it |
 | `GET /api/suite/export`, `GET /api/suite/import`, `POST /api/suite/import` | admin (bearer token) | Moving the plan to another suite installation |

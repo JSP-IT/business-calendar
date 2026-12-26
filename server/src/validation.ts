@@ -39,6 +39,9 @@ export const suiteBarMessageParams = z.object({
     .transform(Number),
 });
 
+/** The language a person chose with the app's own switch. */
+export const suiteBarLanguage = z.object({ language: z.enum(['en', 'fi']) });
+
 /** The activity of a path, e.g. POST /api/activities/:id/suite-task. */
 export const activityParams = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
 

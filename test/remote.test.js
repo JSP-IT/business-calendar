@@ -36,7 +36,7 @@ afterEach(() => {
 describe('choosing the mode', () => {
   it('runs in server mode when the server says so', async () => {
     fakeServer();
-    expect(await detectMode()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/', suiteLayer: false, suiteTasks: false });
+    expect(await detectMode()).toEqual({ mode: 'server', providerName: 'Business Suite', suiteUrl: 'https://suite.example.test/', suiteLayer: false, suiteTasks: false });
     fakeServer().config.suiteTasks = true;
     expect(await detectMode()).toMatchObject({ suiteTasks: true });
   });

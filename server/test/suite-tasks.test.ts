@@ -144,8 +144,9 @@ describe('targets', () => {
     expect(res.json()).toEqual({
       signIn: false,
       sources: [
-        { app: 'business-checklists', name: 'Business Checklists', state: 'ok', targets: [{ id: 'new', title: 'New one-off checklist', detail: 'A checklist with the task as its only item' }] },
-        { app: 'employee-onboarding', name: 'Employee Onboarding', state: 'ok', targets: [{ id: 'plan:4', title: 'Onboarding: Aino Virtanen', detail: 'Starts 1 Jul 2027' }] },
+        // Asked in Finnish: the JSP-IT apps have their Finnish names, whatever they call themselves.
+        { app: 'business-checklists', name: 'Tarkistuslistat', state: 'ok', targets: [{ id: 'new', title: 'New one-off checklist', detail: 'A checklist with the task as its only item' }] },
+        { app: 'employee-onboarding', name: 'Perehdytys', state: 'ok', targets: [{ id: 'plan:4', title: 'Onboarding: Aino Virtanen', detail: 'Starts 1 Jul 2027' }] },
         // Named by its address, as it did not answer.
         { app: null, name: new URL(down.url).host, state: 'unavailable', targets: [] },
       ],
@@ -176,17 +177,20 @@ describe('targets', () => {
   });
 
   it('checks the answers of other apps as untrusted input', () => {
-    expect(parseTargets({ contract: 2, app: 'x', targets: [] })).toBeNull();
-    expect(parseTargets({ contract: 1, app: 'Bad App', targets: [] })).toBeNull();
-    expect(parseTargets({ contract: 1, app: 'x', targets: {} })).toBeNull();
+    expect(parseTargets({ contract: 2, app: 'x', targets: [] }, 'en')).toBeNull();
+    expect(parseTargets({ contract: 1, app: 'Bad App', targets: [] }, 'en')).toBeNull();
+    expect(parseTargets({ contract: 1, app: 'x', targets: {} }, 'en')).toBeNull();
     expect(
       parseTargets({
         contract: 1,
         app: 'business-checklists',
         name: 'Bad\u0000name',
         targets: [{ id: 'ok', title: 'Fine' }, { id: 'bad id', title: 'x' }, { id: 'no-title' }, { id: 'ok', title: 'Again' }, 'x', { id: 'long', title: 'x'.repeat(301) }],
-      }),
+      }, 'en'),
     ).toEqual({ app: 'business-checklists', name: 'Business Checklists', targets: [{ id: 'ok', title: 'Fine', detail: '' }] });
+    // An app that is not JSP-IT's is called what it calls itself, else by its id.
+    expect(parseTargets({ contract: 1, app: 'other-app', name: 'Other App', targets: [] }, 'fi')).toMatchObject({ name: 'Other App' });
+    expect(parseTargets({ contract: 1, app: 'other-app', targets: [] }, 'fi')).toMatchObject({ name: 'other-app' });
     expect(parseTask({ contract: 1, app: 'a', task: { id: 'x', url: 'javascript:alert(1)' } }, 'a')).toEqual({ id: 'x', title: '', url: '' });
     expect(parseTask({ contract: 1, app: 'other', task: { id: 'x' } }, 'a')).toBeNull();
     expect(parseTask({ contract: 1, app: 'a', task: { id: '' } }, 'a')).toBeNull();
@@ -228,12 +232,12 @@ describe('sending an occurrence as a task', () => {
     expect(res.statusCode, res.body).toBe(200);
     const answer = res.json() as { state: string; task: Link; appName: string };
     expect(answer.state).toBe('ok');
-    expect(answer.appName).toBe('Business Checklists');
+    expect(answer.appName).toBe('Tarkistuslistat');
     expect(answer.task).toEqual({
       activityId: 'vat',
       date: '2027-06-12',
       app: 'business-checklists',
-      appName: 'Business Checklists',
+      appName: 'Tarkistuslistat',
       taskId: 'task-981',
       title: 'VAT return',
       url: 'https://business-checklists.example.test/tasks/task-981',
@@ -254,7 +258,8 @@ describe('sending an occurrence as a task', () => {
       assignee: 'editor@example.com',
       source: { app: 'business-calendar', title: 'VAT return 12.6.2027', url: `${PUBLIC_URL}/#/activity/vat/2027-06-12` },
     });
-    expect(await links(c)).toEqual([answer.task]);
+    // Saved with the English name; the page shows the name in its own language.
+    expect(await links(c)).toEqual([{ ...answer.task, appName: 'Business Checklists' }]);
   });
 
   it('gives the same task when sent again, and keeps who sent it first', async () => {

@@ -2,6 +2,9 @@ import type { LinkRefusal } from './link.ts';
 
 export type Lang = 'en' | 'fi';
 
+/** A language from outside (an address, a cookie or the dashboard's answer), or null when it is not one of the app's. */
+export const readLang = (value: unknown): Lang | null => (value === 'fi' || value === 'en' ? value : null);
+
 /** Picks Finnish or English from an Accept-Language header, by preference order; English when neither is there. */
 export function pickLang(header: string | undefined, fallback: Lang = 'en'): Lang {
   if (!header) return fallback;

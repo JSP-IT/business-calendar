@@ -69,7 +69,7 @@ function layerServer(answer = () => ({ items: ITEMS, sources: [{ app: 'business-
 
 async function start({ layer = true, role = 'viewer', email = 'anna@example.com', answer } = {}) {
   server = fakeServer(plan(), { user: { name: 'Anna Example', email, role } });
-  Object.assign(session, { mode: 'server', user: server.user, providerName: 'JSP-IT Business Suite', suiteUrl: null, suiteLayer: layer });
+  Object.assign(session, { mode: 'server', user: server.user, providerName: 'Business Suite', suiteUrl: null, suiteLayer: layer });
   const asked = layerServer(answer);
   const store = await Store.open('en', new RemoteDatabase({ role, language: 'en', storage: localStorage }), 5);
   const wrapper = mount(App, { props: { store }, attachTo: document.body });

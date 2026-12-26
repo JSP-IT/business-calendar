@@ -3,6 +3,7 @@
 // letters, and other characters are replaced with "?".
 
 import { PDFDocument, StandardFontEmbedder, StandardFonts, rgb } from 'pdf-lib';
+import { appName } from '../domain/app-names.js';
 import { WHEEL, angleOfDate, markerPositions, monthAngles, point, quarterAngles, ringSegment } from '../domain/wheel.js';
 import { toIso, daysInMonth, parts } from '../domain/dates.js';
 
@@ -61,8 +62,9 @@ export async function renderPdf(input, { date = new Date() } = {}) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(pdfText(`${labels.title} ${year}`), { showInWindowTitleBar: true });
   pdf.setLanguage(input.language === 'fi' ? 'fi-FI' : 'en-GB');
-  pdf.setCreator('Business Calendar');
-  pdf.setProducer('Business Calendar');
+  const creator = appName('business-calendar', input.language);
+  pdf.setCreator(creator);
+  pdf.setProducer(creator);
   pdf.setCreationDate(date);
   pdf.setModificationDate(date);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);

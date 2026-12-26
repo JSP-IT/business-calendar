@@ -5,6 +5,7 @@ import { loadConfig, type Config } from '../src/config.ts';
 import { openDatabase, type Db } from '../src/db/database.ts';
 import { CSRF_HEADER, CSRF_VALUE } from '../src/http.ts';
 import { SESSION_COOKIE } from '../src/auth/sessions.ts';
+import { LANGUAGE_COOKIE } from '../src/routes/auth.ts';
 import { OIDC_COOKIE } from '../src/routes/sso.ts';
 import { person, type Claims, type FakeProvider } from './oidc-provider.ts';
 
@@ -25,7 +26,7 @@ export function serverEnv(provider: FakeProvider, extra: Record<string, string> 
     NODE_ENV: 'test',
     OIDC_ISSUER: provider.issuer,
     OIDC_CLIENT_SECRET: 'test-secret',
-    OIDC_PROVIDER_NAME: 'JSP-IT Business Suite',
+    OIDC_PROVIDER_NAME: 'Business Suite',
     PUBLIC_URL,
     SUITE_URL,
     ...extra,
@@ -59,6 +60,8 @@ export const cookieOf = (setCookie: string | string[] | undefined, name: string)
 /** A tiny HTTP client that keeps the session cookie and sends the CSRF header, like the web client. */
 export class Client {
   cookie = '';
+  /** The cookie that carries the language of the sign-in to the page, as `name=value`. */
+  language = '';
   private readonly app: FastifyInstance;
 
   constructor(app: FastifyInstance) {
@@ -67,10 +70,11 @@ export class Client {
 
   async request(method: InjectOptions['method'], url: string, body?: unknown, extraHeaders: Record<string, string> = {}) {
     const headers: Record<string, string> = { [CSRF_HEADER]: CSRF_VALUE, ...extraHeaders };
-    if (this.cookie) headers.cookie = this.cookie;
+    if (this.cookie) headers.cookie = [this.cookie, this.language].filter(Boolean).join('; ');
     // A string body is sent as it is, like a backup file.
     if (typeof body === 'string') headers['content-type'] = 'application/json';
     const res = await this.app.inject({ method, url, headers, ...(body !== undefined ? { payload: body as string | object } : {}) });
+    if (cookieOf(res.headers['set-cookie'], LANGUAGE_COOKIE)?.includes('Max-Age=0')) this.language = '';
     const session = cookieOf(res.headers['set-cookie'], SESSION_COOKIE);
     if (session) {
       const value = session.split(';')[0]!;
@@ -98,9 +102,9 @@ export async function signIn(
   t: TestApp,
   provider: FakeProvider,
   claims: Claims | ((nonce: string) => Promise<string>),
-  opts: { lang?: string; next?: string } = {},
+  opts: { lang?: string; next?: string; chosen?: string } = {},
 ) {
-  const start = await t.app.inject({ method: 'GET', url: `/auth/oidc/login?next=${encodeURIComponent(opts.next ?? '/#/settings')}` });
+  const start = await t.app.inject({ method: 'GET', url: `/auth/oidc/login?next=${encodeURIComponent(opts.next ?? '/#/settings')}${opts.chosen === undefined ? '' : `&lang=${opts.chosen}`}` });
   expect(start.statusCode, start.body).toBe(303);
   const auth = new URL(String(start.headers.location));
   const stateCookie = cookieOf(start.headers['set-cookie'], OIDC_COOKIE)!;
@@ -115,6 +119,7 @@ export async function signIn(
   });
   const session = cookieOf(callback.headers['set-cookie'], SESSION_COOKIE);
   const client = new Client(t.app);
+  client.language = cookieOf(callback.headers['set-cookie'], LANGUAGE_COOKIE)?.split(';')[0] ?? '';
   if (session) client.cookie = session.split(';')[0]!;
   return { start, auth, stateCookie, callback, session, client, state: q.get('state')! };
 }
