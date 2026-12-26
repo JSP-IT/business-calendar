@@ -32,10 +32,15 @@ npm run typecheck
 npm test
 npm run build
 npm run build:server
+npx playwright install chromium   # once
+npm run test:e2e
 ```
 
 CI runs the same steps, plus a dependency licence check, `npm audit`, a check that the build has no inline scripts
 or styles, and Docker smoke tests in local and server mode.
+
+The lasting rules of the application, for people and AI agents alike, are in
+[.github/copilot-instructions.md](.github/copilot-instructions.md); [AGENTS.md](AGENTS.md) points there.
 
 ## Guidelines
 
@@ -43,7 +48,7 @@ or styles, and Docker smoke tests in local and server mode.
 - **Tests:** add or update tests with every behaviour change. Date, repeat, wheel, iCalendar, backup and storage
   changes need unit tests in `test/`; user interface changes need a test in `test/app.test.js` when they change a
   workflow. Server changes need tests in `server/test`; server mode in the browser is tested against the stand-in
-  server of `test/fake-server.js`.
+  server of `test/fake-server.js`. `e2e/` goes through local mode in a real browser and checks that it connects nowhere.
 - **Dates:** activities happen on whole days. Keep dates as `YYYY-MM-DD` strings and use the functions in
   `src/domain/dates.js`; do not use `Date` objects for calendar arithmetic.
 - **Repeats:** the application (`src/domain/recurrence.js`) and the iCalendar export (`src/io/ics.js`) must agree.
@@ -51,7 +56,8 @@ or styles, and Docker smoke tests in local and server mode.
 - **Data model:** a change to stored data needs a backup format version, a migration in `src/storage/db.js` and
   validation in `src/io/backup.js`.
 - **Security:** never insert raw HTML (ESLint refuses `v-html` and `innerHTML`), never add inline scripts or styles
-  (the Content-Security-Policy refuses them), and do not add network requests: in local mode the application must
+  (the Content-Security-Policy refuses them), change the policy in every place where it is written (a test compares them),
+  and do not add network requests: in local mode the application must
   work without any server or external service. Server mode talks only to its own server, through
   `src/storage/api.js`.
 - **Server mode:** local mode must keep working unchanged. A new kind of stored data needs a server migration in

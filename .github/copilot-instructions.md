@@ -1,0 +1,65 @@
+# Instructions for Copilot and other AI agents
+
+Business Calendar is a browser application for planning the business year on an annual wheel. Vue 3 (JavaScript) with Vite in
+`src/`; the optional server is in `server/` (TypeScript, Fastify, `node:sqlite`) and shares `src/domain` and `src/io`.
+
+## Build and test
+
+```bash
+npm ci
+npm run lint
+npm run typecheck      # the server
+npm test               # client and server; one file: npx vitest run test/ics.test.js
+npm run build
+npm run build:server
+npm run test:e2e       # local mode in Chromium (once: npx playwright install chromium)
+npm run licenses       # licences of the production dependencies
+```
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) has the rest. CI runs the same steps, `npm audit` and Docker smoke tests of both modes.
+
+## Rules that stay
+
+- **Works alone.** Business Calendar must work fully without a server, JSP-IT Business Suite or any other application.
+  Every integration is optional, off until it is set, and hidden when it is off.
+- **Operating modes.** Local (the default), Server and Suite-integrated are supported; Isolated only as local mode, and
+  Offline only for an open page. Do not add a service worker, a PWA, a sync engine, password sign-in or a command-line tool
+  without a decision of the maintainers in an issue. Local mode must keep working unchanged.
+- **Local mode is a guarantee.** The page loads its own files, asks `api/config` for its mode and connects to nothing else.
+  `e2e/local-mode.spec.js` records every request. In the browser only `src/storage/api.js` and `src/suite-bar.js` call the
+  server, and only the app's own.
+- **Outbound connections: one gate.** `isolation()` in `server/src/config.ts` refuses `ISOLATED_MODE=true` together with
+  `OIDC_ISSUER`, and `server/src/app.ts` creates the sign-in client and
+  `services/suite-bar.ts`, `suite-tasks.ts` and `suite-layer.ts` only in server mode. A new
+  client is created in the same place, its setting goes into `OUTBOUND` in `config.ts`, and
+  `server/test/isolated.test.ts` covers it. Nothing connects out in local mode.
+- **Content-Security-Policy.** `connect-src 'self'`, no inline scripts or styles. The policy is written in `nginx.conf`,
+  `server/src/app.ts`, `index.html` and the README; `server/test/policy.test.ts` refuses a difference.
+- **Data.** The app owns activities, completions, categories, responsible people (names, not users) and templates. No shared
+  database and no two-way synchronization: of a task that was sent, keep only the id, link, title and last known status. Other
+  apps' deadlines are shown and never saved.
+- **Between applications.** Tasks go one way, by a person's action, with that person's own token and a stable
+  `Idempotency-Key` (activity, date and receiving app), so that sending again never makes a second one.
+- **Nothing else goes out.** No telemetry, analytics, update checks, CDNs or web fonts. No secrets, tokens or personal
+  data in the log.
+- **Sign-in and input.** Never weaken single sign-on. The server checks the role on every request and validates every change
+  with the same code as a backup import (`src/io/backup.js`).
+- **Dates and repeats.** Dates are `YYYY-MM-DD` strings handled with `src/domain/dates.js`. `src/domain/recurrence.js` and
+  `src/io/ics.js` must agree.
+- **Do not promise.** The README and the texts tell only what the code does; no integration is mentioned before it exists.
+- **Dependencies and stored data.** No new dependency when plain code does it. Never edit a released migration.
+- **User interface.** Every text is in both `src/i18n/en.js` and `fi.js`. Keep it usable with a keyboard and a screen
+  reader, and check the light and the dark theme.
+
+## In the same change
+
+- Tests, and a line under *Unreleased* in `CHANGELOG.md` for the people who use the app.
+- The README's *Operating Modes and Deployment Options* and *Integrations with other JSP-IT applications* when a mode, a
+  setting or an integration changes.
+- The suite's compatibility table and registry (`internal/modules` in
+  [jsp-business-suite](https://github.com/JSP-IT/jsp-business-suite)), in a pull request there.
+
+Commit messages are plain English sentences in the imperative, **without** `Co-authored-by` or AI attribution lines.
+
+Common rules of the suite's applications: [new app checklist](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/new-app-checklist.md), [operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md),
+[data ownership](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/data-ownership.md), [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
