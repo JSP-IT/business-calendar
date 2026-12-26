@@ -20,7 +20,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
-- The page no longer scrolls sideways on narrow phones, and the header fits at every width.
+- The pages, the templates among them, no longer scroll sideways on narrow phones, and the header fits at every width.
 - The dashboard's Today in JSP-IT Business Suite now lists every overdue activity that the card's number counts (up to 84
   days back). Before, an overdue activity was listed only if it was marked as a deadline. Activities that are due today
   and not done are highlighted in the same way.

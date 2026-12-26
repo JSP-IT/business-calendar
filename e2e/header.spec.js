@@ -84,3 +84,22 @@ for (const [locale, name] of [['fi-FI', 'Vuosikello'], ['en-GB', 'Business Calen
     await context.close();
   });
 }
+
+for (const locale of ['fi-FI', 'en-GB']) {
+  test(`no page is wider than the screen (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, serviceWorkers: 'block' });
+    const page = await open(context);
+    const tooWide = [];
+    for (const path of ['/', '/templates', '/settings']) {
+      await page.goto(`${site.origin}/#${path}`);
+      await expect(page.locator(`header nav a[href="#${path}"]`)).toHaveAttribute('aria-current', 'page');
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (pageWidth > width) tooWide.push(`${path} is ${pageWidth} px wide at ${width} px`);
+      }
+    }
+    expect(tooWide).toEqual([]);
+    await context.close();
+  });
+}
