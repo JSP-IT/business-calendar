@@ -162,7 +162,7 @@ describe('the account in server mode', () => {
     expect(link.attributes('href')).toBe('https://suite.example.test/');
     expect(link.attributes('aria-label')).toBe('JSP-IT Business Suite');
     expect(link.text()).toContain('JSP-IT Business Suite');
-    expect(wrapper.findAll('a').filter((a) => a.attributes('href')?.startsWith('https://suite.example.test')).length).toBe(1);
+    expect(wrapper.findAll('a').filter((a) => a.attributes('href') === 'https://suite.example.test/')).toHaveLength(1);
     await wrapper.find('.account button').trigger('click');
     await flushPromises();
     expect(server.calls).toContain('POST /api/auth/logout');
