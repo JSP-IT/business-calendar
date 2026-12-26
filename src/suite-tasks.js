@@ -1,11 +1,13 @@
 // "Send as a task" (server mode with SUITE_TASK_URLS): an occurrence of an activity as a task in another app of
-// JSP-IT Business Suite, such as a one-off checklist in Business Checklists or a task in an onboarding in Employee
+// Business Suite, such as a one-off checklist in Business Checklists or a task in an onboarding in Employee
 // Onboarding. The browser only asks its own server; the server calls the other apps with the person's own sign-in and
 // records the link, which the plan's data brings back with the task's status (`suiteTasks`).
 //
 // Text from the other apps is only ever shown as text, and only http(s) addresses are linked.
 
+import { appName } from './domain/app-names.js';
 import { isIsoDate, toIso } from './domain/dates.js';
+import { language } from './i18n/index.js';
 import { request } from './storage/api.js';
 import { canEdit, isServer, safeUrl, session } from './session.js';
 
@@ -20,7 +22,10 @@ export const tasksAvailable = () => isServer() && session.suiteTasks === true &&
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null);
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
-/** One link of the plan's data, checked again here; null when it is not usable. */
+/**
+ * One link of the plan's data, checked again here; null when it is not usable. The app has its name in the page's
+ * language, whatever the language was when the task was sent.
+ */
 export function readTask(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const activityId = str(raw.activityId, 64);
@@ -33,7 +38,7 @@ export function readTask(raw) {
     activityId,
     date: raw.date,
     app,
-    appName: str(raw.appName, 100) || app,
+    appName: appName(app, language.value, str(raw.appName, 100) || app),
     title: str(raw.title, 300) ?? '',
     url: safeUrl(raw.url),
     sentAt,

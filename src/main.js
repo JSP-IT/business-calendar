@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import SignInPage from './pages/SignInPage.vue';
+import { LANGUAGES } from './domain/defaults.js';
 import { browserLanguage, language, t } from './i18n/index.js';
 import { session, safeUrl, signInUrl } from './session.js';
 import { detectMode, request } from './storage/api.js';
@@ -31,7 +32,8 @@ async function startServer(config) {
   session.suiteLayer = config.suiteLayer;
   session.suiteTasks = config.suiteTasks;
   // The personal settings (language, theme) are kept in this browser.
-  language.value = new RemoteDatabase({ language: browserLanguage() }).settings().language;
+  const personal = new RemoteDatabase({ language: browserLanguage() });
+  language.value = personal.settings().language;
   document.documentElement.lang = language.value;
   document.title = t('app.name');
 
@@ -51,6 +53,12 @@ async function startServer(config) {
     return screen(SignInPage, { signedOut: Boolean(status.signedOut) });
   }
   session.user = status.user;
+  if (LANGUAGES.includes(status.language) && status.language !== language.value) {
+    // The person came from the suite, which names its language: saved like a choice in the settings, before anything
+    // is drawn.
+    language.value = status.language;
+    await personal.putMeta('settings', { ...personal.settings(), language: status.language }).catch(() => undefined);
+  }
   session.suiteUrl = safeUrl(status.suiteUrl) ?? config.suiteUrl;
   session.providerName = status.sso?.providerName ?? config.providerName;
   if (typeof status.suiteLayer === 'boolean') session.suiteLayer = status.suiteLayer;

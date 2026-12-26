@@ -216,11 +216,6 @@ a {
   text-decoration: underline;
 }
 
-/* Shown on narrow screens only. */
-.suite-short {
-  display: none;
-}
-
 .nav-list {
   display: flex;
   gap: 0.25rem;
@@ -1680,8 +1675,8 @@ textarea {
 /* Narrow screens */
 
 /* The header in server mode, from wide to narrow. The widths come from the longest texts, an administrator in Finnish or
-   English. The words of the save status and of the sign-out button go first (screen readers still hear them), then the
-   link back to the suite and the menu get shorter. */
+   English. The words of the save status and of the sign-out button go first (screen readers still hear them), then those
+   of the menu, and then the link back to the suite moves to a row of its own. */
 
 @media (max-width: 1240px) {
   .app-header-server .save-status:not(.error),
@@ -1700,16 +1695,6 @@ textarea {
 }
 
 @media (max-width: 1000px) {
-  .suite-long {
-    display: none;
-  }
-
-  .suite-short {
-    display: inline;
-  }
-}
-
-@media (max-width: 880px) {
   .app-header-server .nav-link span {
     position: absolute;
     width: 1px;
@@ -1717,6 +1702,20 @@ textarea {
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+}
+
+/* The link back to the suite keeps its whole text: a thin row of its own above the app's name. */
+@media (max-width: 720px) {
+  .app-header .suite-link {
+    flex: 0 0 100%;
+    min-height: 24px;
+    font-size: 0.8rem;
+  }
+
+  .app-header.app-header-server {
+    row-gap: 0;
+    padding-block: 0.25rem;
   }
 }
 

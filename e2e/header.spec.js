@@ -37,7 +37,7 @@ async function open(context) {
 
 /**
  * What is wrong with the header at the page's width: a part that is cut or outside the screen, two parts on top of each
- * other, more rows than two, or a page that scrolls sideways.
+ * other, more rows than two and the thin one of the link to the suite, or a page that scrolls sideways.
  */
 const headerProblems = (page) =>
   page.evaluate(() => {
@@ -74,10 +74,13 @@ for (const [locale, name] of [['fi-FI', 'Vuosikello'], ['en-GB', 'Business Calen
       const found = await headerProblems(page);
       if (found.length) problems[width] = found;
       // Visible at every width without opening a menu, before the app's name.
-      const link = page.getByRole('link', { name: 'JSP-IT Business Suite', exact: true });
+      const link = page.getByRole('link', { name: 'Business Suite', exact: true });
       await expect(link).toBeVisible();
       const [suite, brand] = [await link.boundingBox(), await page.getByRole('link', { name, exact: true }).boundingBox()];
-      expect(suite.x + suite.width, `${width} px`).toBeLessThan(brand.x);
+      // On the same row, or on a thin row of its own above it.
+      expect(suite.x + suite.width < brand.x || suite.y + suite.height <= brand.y, `${width} px`).toBe(true);
+      expect(suite.height, `${width} px`).toBeGreaterThanOrEqual(24);
+      await expect(link).toHaveText('Business Suite');
       if (process.env.HEADER_PICTURES) await page.screenshot({ path: `${process.env.HEADER_PICTURES}/${locale}-${width}.png`, clip: { x: 0, y: 0, width, height: 200 } });
     }
     expect(problems).toEqual({});

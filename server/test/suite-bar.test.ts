@@ -1,4 +1,4 @@
-// The suite bar: this app's server asks the JSP-IT Business Suite dashboard (a fake on a local HTTP server) for the
+// The suite bar: this app's server asks the Business Suite dashboard (a fake on a local HTTP server) for the
 // person's unread notifications and the administrators' messages with the person's own token, and forwards
 // dismissals. No network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -16,6 +16,7 @@ interface Received {
   method: string;
   path: string;
   headers: IncomingMessage['headers'];
+  body: string;
 }
 type Answer = { status: number; body?: unknown; raw?: string; delayMs?: number };
 
@@ -30,9 +31,10 @@ async function startDashboard(): Promise<FakeDashboard> {
   const received: Received[] = [];
   const answers = new Map<string, Answer>();
   const server: Server = createServer((req, res) => {
-    req.resume();
+    let body = '';
+    req.on('data', (chunk: Buffer) => (body += chunk.toString()));
     req.on('end', () => {
-      const r: Received = { method: req.method ?? '', path: req.url ?? '', headers: req.headers };
+      const r: Received = { method: req.method ?? '', path: req.url ?? '', headers: req.headers, body };
       received.push(r);
       const answer = answers.get(`${r.method} ${r.path}`) ?? { status: 404, body: { error: 'not_found', message: 'Not found' } };
       const send = () => {
@@ -135,6 +137,7 @@ describe('no bar', () => {
     expect(res.statusCode).toBe(204);
     expect(res.headers['cache-control']).toBe('no-store');
     expect((await client.post('/api/suite-bar/messages/7/dismiss')).statusCode).toBe(204);
+    expect((await client.put('/api/suite-bar/language', { language: 'fi' })).statusCode).toBe(204);
     expect(dashboard.received).toHaveLength(0);
   });
 
@@ -344,6 +347,53 @@ describe('the bar', () => {
     expect(limited.json()).toMatchObject({ error: 'rate_limited' });
     // Another address is not limited.
     expect((await new Client(t.app).get('/api/suite-bar')).statusCode).toBe(401);
+  });
+});
+
+describe('the language of the suite', () => {
+  it('passes on the language of the bar when it is Finnish or English', async () => {
+    const t = await barApp();
+    const { client } = await person(t);
+    dashboard.answers.set('GET /api/suite-bar', { status: 200, body: bar({ language: 'fi' }) });
+    expect((await client.get('/api/suite-bar')).json()).toMatchObject({ language: 'fi' });
+    // An answer that turns the page to the other language is not kept; one in the page's own language is.
+    await client.get('/api/suite-bar');
+    expect(barCalls()).toHaveLength(2);
+    for (let i = 0; i < 2; i++) await client.request('GET', '/api/suite-bar', undefined, { 'accept-language': 'fi' });
+    expect(barCalls()).toHaveLength(3);
+    for (const language of [undefined, null, 'sv', 'FI', 1, ['fi']]) {
+      expect(parseBar(bar({ language }), SUITE_URL, 'en')).not.toHaveProperty('language');
+    }
+  });
+
+  it('tells the dashboard what the person chose, with their token, and forgets the kept bar', async () => {
+    const t = await barApp();
+    const { client, accessToken } = await person(t);
+    dashboard.answers.set('GET /api/suite-bar', { status: 200, body: bar({ language: 'en' }) });
+    dashboard.answers.set('PUT /api/suite-bar/language', { status: 204 });
+    await client.get('/api/suite-bar');
+    const res = await client.put('/api/suite-bar/language', { language: 'fi' });
+    expect(res.statusCode).toBe(204);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const put = dashboard.received.at(-1)!;
+    expect(`${put.method} ${put.path}`).toBe('PUT /api/suite-bar/language');
+    expect(put.headers).toMatchObject({ authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' });
+    expect(JSON.parse(put.body)).toEqual({ language: 'fi' });
+    await client.get('/api/suite-bar');
+    expect(barCalls()).toHaveLength(2);
+  });
+
+  it('answers 204 when the dashboard fails, and refuses what is not a choice of a signed-in person', async () => {
+    const t = await barApp();
+    const { client } = await person(t);
+    dashboard.answers.set('PUT /api/suite-bar/language', { status: 503, body: { error: 'unavailable' } });
+    expect((await client.put('/api/suite-bar/language', { language: 'en' })).statusCode).toBe(204);
+    dashboard.received.length = 0;
+    expect((await client.put('/api/suite-bar/language', { language: 'sv' })).statusCode).toBe(400);
+    const put = (headers: Record<string, string>) => t.app.inject({ method: 'PUT', url: '/api/suite-bar/language', headers, payload: { language: 'fi' } });
+    expect((await put({ cookie: client.cookie })).json()).toMatchObject({ error: 'csrf' });
+    expect((await put({ [CSRF_HEADER]: CSRF_VALUE })).statusCode).toBe(401);
+    expect(dashboard.received).toHaveLength(0);
   });
 });
 

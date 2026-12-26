@@ -161,7 +161,7 @@ describe('server mode', () => {
     const t = await makeApp(provider, undefined, { clientDir });
     expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({
       mode: 'server',
-      providerName: 'JSP-IT Business Suite',
+      providerName: 'Business Suite',
       suiteUrl: 'https://suite.example.test',
       suiteLayer: false,
       suiteTasks: false,

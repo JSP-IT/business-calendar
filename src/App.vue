@@ -73,7 +73,8 @@ async function signOut() {
 }
 
 // The suite bar (server mode with SUITE_URL): asked after the page has appeared, never holding it up.
-const suiteBar = createSuiteBar();
+// Its answer tells the language chosen in the suite, which is taken into use like a choice in the settings.
+const suiteBar = createSuiteBar({ onLanguage: (lang) => props.store.updateSettings({ language: lang }) });
 const suiteMessages = computed(() => suiteBar.messages());
 const bellLabel = computed(() => {
   const bar = suiteBar.state.bar;
@@ -101,8 +102,8 @@ onBeforeUnmount(() => {
   suiteBar.stop();
 });
 
-// The count's words and the banners' texts come in the page's language.
-watch(language, (lang) => suiteBar.start(lang));
+// The count's words and the banners' texts come in the page's language, and the suite is told what the person chose.
+watch(language, (lang) => void suiteBar.changeLanguage(lang));
 
 watchEffect(() => {
   language.value = state.settings.language;
@@ -117,7 +118,7 @@ const links = computed(() => [
   { href: '#/templates', label: t('nav.templates'), icon: LayoutTemplate },
   { href: '#/settings', label: t('nav.settings'), icon: Settings },
 ]);
-// First in the header at every width, with a shorter text where there is little room.
+// First in the header at every width, always with the same text; on a row of its own where there is little room.
 const suiteLink = computed(() => (isServer() && session.suiteUrl ? `${session.suiteUrl}${session.suiteUrl.endsWith('/') ? '' : '/'}` : ''));
 const saveText = computed(() => (state.status === 'saved' && isServer() ? t('save.savedServer') : t(`save.${state.status}`)));
 </script>
@@ -125,10 +126,9 @@ const saveText = computed(() => (state.status === 'saved' && isServer() ? t('sav
 <template>
   <a class="skip-link" href="#main" @click.prevent="onHash">{{ t('nav.skip') }}</a>
   <header class="app-header" :class="{ 'app-header-server': isServer() }">
-    <a v-if="suiteLink" class="suite-link" :href="suiteLink" :aria-label="t('suite.link')">
+    <a v-if="suiteLink" class="suite-link" :href="suiteLink">
       <ArrowLeft :size="16" aria-hidden="true" />
-      <span class="suite-long">{{ t('suite.link') }}</span>
-      <span class="suite-short">{{ t('suite.short') }}</span>
+      <span>{{ t('suite.link') }}</span>
     </a>
     <a class="brand" href="#/">
       <img :src="logo" alt="" width="28" height="28" />

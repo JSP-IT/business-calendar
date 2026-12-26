@@ -354,6 +354,7 @@ describe('GET /api/suite-layer', () => {
     const t = await layerApp([meetings.url]);
     const c = await as(t, provider, 'viewer');
     expect((await layer(c)).sources).toEqual([{ app: 'meeting-minutes', appName: 'Meeting Minutes', state: 'ok' }]);
+    expect((await layer(c, '2027-06-01', '2027-06-30', 'fi')).sources).toEqual([{ app: 'meeting-minutes', appName: 'Kokousmuistio', state: 'ok' }]);
     up = false;
     expect((await layer(c, '2027-07-01', '2027-07-31')).sources).toEqual([{ app: 'meeting-minutes', appName: 'Meeting Minutes', state: 'unavailable' }]);
   });
@@ -405,7 +406,7 @@ describe('GET /api/suite-layer', () => {
 
     const part = { from: '2027-06-01', to: '2027-06-30' };
     for (const body of [null, [], 'x', { contract: 2, app: 'business-checklists', items: [] }, { contract: 1, app: 'Bad App', items: [] }, { contract: 1, app: 'business-checklists', items: {} }, { contract: 1, items: [] }]) {
-      expect(readAgenda(body, part, 'Europe/Helsinki'), JSON.stringify(body)).toBeNull();
+      expect(readAgenda(body, part, 'Europe/Helsinki', 'en'), JSON.stringify(body)).toBeNull();
     }
   });
 
@@ -461,6 +462,6 @@ describe('GET /api/suite-layer', () => {
       const c = await as(t, provider, role);
       expect((await layer(c)).items, role).toHaveLength(1);
     }
-    expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test', suiteLayer: true, suiteTasks: false });
+    expect((await t.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'server', providerName: 'Business Suite', suiteUrl: 'https://suite.example.test', suiteLayer: true, suiteTasks: false });
   });
 });

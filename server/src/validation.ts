@@ -10,11 +10,11 @@ export const isoDate = z.string().refine((s) => isIsoDate(s), 'Expected a date a
 /** An IANA time zone the runtime knows, e.g. Europe/Helsinki. */
 export const timeZone = z.string().max(64).refine(isTimeZone, 'Unknown time zone');
 
-/** Query of the JSP-IT Business Suite feed: the day and the time zone that defines it, both optional. */
+/** Query of the Business Suite feed: the day and the time zone that defines it, both optional. */
 export const suiteFeedQuery = z.object({ date: isoDate.optional(), tz: timeZone.optional() });
 
 /**
- * Query of the JSP-IT Business Suite agenda: the first and the last day (both required, at most MAX_AGENDA_DAYS days)
+ * Query of the Business Suite agenda: the first and the last day (both required, at most MAX_AGENDA_DAYS days)
  * and the time zone that defines them (optional).
  */
 export const suiteAgendaQuery = z
@@ -28,7 +28,7 @@ export const suiteLayerQuery = z
   .refine((q) => q.to >= q.from, { message: 'to must not be before from', path: ['to'] })
   .refine((q) => q.to < q.from || daysBetween(q.from, q.to) < MAX_LAYER_DAYS, { message: `At most ${MAX_LAYER_DAYS} days`, path: ['to'] });
 
-/** Query of adding the JSP-IT Business Suite demo data: the time zone that defines "today" (optional). */
+/** Query of adding the Business Suite demo data: the time zone that defines "today" (optional). */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
 
 /** The id of an administrators' message of the suite bar in a path: a positive whole number. */
@@ -38,6 +38,9 @@ export const suiteBarMessageParams = z.object({
     .regex(/^[1-9]\d{0,14}$/)
     .transform(Number),
 });
+
+/** The language a person chose with the app's own switch. */
+export const suiteBarLanguage = z.object({ language: z.enum(['en', 'fi']) });
 
 /** The activity of a path, e.g. POST /api/activities/:id/suite-task. */
 export const activityParams = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });

@@ -4,7 +4,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App.vue';
-import { RemoteDatabase } from '../src/storage/remote.js';
+import { RemoteDatabase, SETTINGS_KEY } from '../src/storage/remote.js';
 import { Store } from '../src/storage/store.js';
 import { defaultCategories } from '../src/domain/defaults.js';
 import { language } from '../src/i18n/index.js';
@@ -46,15 +46,16 @@ afterEach(() => {
 });
 
 /** Server mode with a bar answer `answer` (a function of the call number, or a response). */
-async function start(answer, { suiteBar = true, settingsLanguage = 'en' } = {}) {
+async function start(answer, { suiteBar = true, settingsLanguage = 'en', tell = () => response(204) } = {}) {
   server = fakeServer({ categories: defaultCategories('en'), persons: [], activities: [], templates: [] }, { user: { name: 'Anna Example', email: 'anna@example.com', role: 'editor' } });
   let n = 0;
   server.intercept = (method, path) => {
     if (method === 'GET' && path === '/api/suite-bar') return typeof answer === 'function' ? answer(++n) : answer;
     if (method === 'POST' && path.startsWith('/api/suite-bar/messages/')) return response(204);
+    if (method === 'PUT' && path === '/api/suite-bar/language') return tell();
     return undefined;
   };
-  Object.assign(session, { mode: 'server', user: server.user, providerName: 'JSP-IT Business Suite', suiteUrl: `${SUITE}/`, suiteBar });
+  Object.assign(session, { mode: 'server', user: server.user, providerName: 'Business Suite', suiteUrl: `${SUITE}/`, suiteBar });
   // Without saved settings, the page's language is the one given here.
   const db = new RemoteDatabase({ role: 'editor', language: settingsLanguage, storage: localStorage });
   const store = await Store.open(settingsLanguage, db, 5);
@@ -174,6 +175,88 @@ describe('no bar', () => {
     const wrapper = await start(response(200, bar()), { suiteBar: false });
     expect(barCalls()).toHaveLength(0);
     expect(wrapper.find('.suite-bell').exists()).toBe(false);
+  });
+});
+
+describe('the language of the suite', () => {
+  const PUT = 'PUT /api/suite-bar/language';
+  const saved = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}').language;
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const choose = async (wrapper, lang) => {
+    await wrapper.find('select').setValue(lang);
+    await flushPromises();
+    await wait();
+  };
+
+  it('is taken into use and saved like a choice in the settings, and not told back', async () => {
+    const wrapper = await start(response(200, bar({ language: 'fi' })));
+    await wait();
+    expect(document.documentElement.lang).toBe('fi');
+    expect(wrapper.find('.brand').text()).toBe('Vuosikello');
+    expect(saved()).toBe('fi');
+    // Asked once more, for the bar's texts in the new language.
+    expect(barCalls()).toHaveLength(2);
+    expect(server.headers.at(-1)['Accept-Language']).toBe('fi');
+    expect(server.calls).not.toContain(PUT);
+  });
+
+  it('changes nothing when it is missing or unknown, nor back and forth', async () => {
+    for (const lang of [undefined, 'sv', 'en']) {
+      const wrapper = await start(response(200, bar({ language: lang })));
+      await wait();
+      expect(wrapper.find('.brand').text()).toBe('Business Calendar');
+      expect(saved()).toBeUndefined();
+      expect(barCalls()).toHaveLength(1);
+      mounted.unmount();
+      mounted = undefined;
+    }
+    // A dashboard that always tells the other language.
+    await start((n) => response(200, bar({ language: n % 2 ? 'fi' : 'en' })));
+    await wait();
+    expect(document.documentElement.lang).toBe('fi');
+    expect(barCalls()).toHaveLength(2);
+  });
+
+  it('is told to the suite when the person changes it, also when the suite does not answer', async () => {
+    window.location.hash = '#/settings';
+    for (const tell of [() => response(204), () => Promise.reject(new TypeError('network'))]) {
+      localStorage.clear();
+      // The suite's old answer does not turn the choice back.
+      const wrapper = await start(response(200, bar({ language: 'en' })), { tell });
+      await choose(wrapper, 'fi');
+      expect(server.calls.filter((c) => c === PUT)).toHaveLength(1);
+      expect(server.bodies.at(-1)).toBe('{"language":"fi"}');
+      expect(server.headers[server.calls.indexOf(PUT)]['X-Requested-With']).toBe('business-calendar');
+      expect(server.calls.at(-1)).toBe('GET /api/suite-bar');
+      expect(document.documentElement.lang).toBe('fi');
+      expect(saved()).toBe('fi');
+      mounted.unmount();
+      mounted = undefined;
+      language.value = 'en';
+    }
+  });
+
+  it('is the page’s own without the suite', async () => {
+    window.location.hash = '#/settings';
+    const wrapper = await start(response(200, bar({ language: 'en' })), { suiteBar: false });
+    await choose(wrapper, 'fi');
+    expect(document.documentElement.lang).toBe('fi');
+    expect(server.calls.filter((c) => c.includes('suite-bar'))).toEqual([]);
+  });
+
+  it('of the sign-in is used from the first page on', async () => {
+    vi.resetModules();
+    const root = document.createElement('div');
+    root.id = 'app';
+    document.body.replaceChildren(root);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ language: 'en', theme: 'dark', upcomingDays: 14 }));
+    server = fakeServer({ categories: defaultCategories('en') });
+    server.status = { user: server.user, language: 'fi', suiteUrl: SUITE };
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(document.querySelector('.brand')?.textContent).toBe('Vuosikello'));
+    expect(document.documentElement.lang).toBe('fi');
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY))).toEqual({ language: 'fi', theme: 'dark', upcomingDays: 14 });
+    document.body.replaceChildren();
   });
 });
 

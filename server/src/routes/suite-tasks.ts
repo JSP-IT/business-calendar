@@ -1,4 +1,4 @@
-// "Send as a task" (server mode with SUITE_TASK_URLS): occurrences of activities as tasks in other JSP-IT Business
+// "Send as a task" (server mode with SUITE_TASK_URLS): occurrences of activities as tasks in other Business
 // Suite apps. The web client talks only to these routes (session cookie and CSRF header like every other route); this
 // server calls the other apps with the person's own access token, which never reaches the browser. Without the
 // setting the routes do not exist (404).

@@ -45,7 +45,7 @@ afterEach(() => {
 
 async function start(role) {
   server = fakeServer(plan(), { user: { name: 'Anna Example', email: 'anna@example.com', role } });
-  Object.assign(session, { mode: 'server', user: server.user, providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/' });
+  Object.assign(session, { mode: 'server', user: server.user, providerName: 'Business Suite', suiteUrl: 'https://suite.example.test/' });
   const db = new RemoteDatabase({ role, language: 'en', storage: localStorage });
   const store = await Store.open('en', db, 5);
   const wrapper = mount(App, { props: { store }, attachTo: document.body });
@@ -160,8 +160,7 @@ describe('the account in server mode', () => {
     // The first item of the header, before the app's name, and only there.
     const link = wrapper.find('header > :first-child');
     expect(link.attributes('href')).toBe('https://suite.example.test/');
-    expect(link.attributes('aria-label')).toBe('JSP-IT Business Suite');
-    expect(link.text()).toContain('JSP-IT Business Suite');
+    expect(link.text()).toBe('Business Suite');
     expect(wrapper.findAll('a').filter((a) => a.attributes('href') === 'https://suite.example.test/')).toHaveLength(1);
     await wrapper.find('.account button').trigger('click');
     await flushPromises();
@@ -193,14 +192,14 @@ describe('the account in server mode', () => {
 
 describe('the sign-in page', () => {
   it('signs in with the suite and returns to the page shown', async () => {
-    Object.assign(session, { mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test/' });
+    Object.assign(session, { mode: 'server', providerName: 'Business Suite', suiteUrl: 'https://suite.example.test/' });
     window.location.hash = '#/settings';
     const wrapper = mount(SignInPage, { props: { signedOut: true } });
     mounted = wrapper;
     expect(wrapper.find('h1').text()).toBe('Sign in');
     expect(wrapper.find('[role=status]').text()).toBe('You have signed out.');
     const link = wrapper.find('a.button');
-    expect(link.text()).toBe('Sign in with JSP-IT Business Suite');
+    expect(link.text()).toBe('Sign in with Business Suite');
     expect(link.attributes('href')).toBe('/auth/oidc/login?next=%2F%23%2Fsettings');
     expect(wrapper.find('.small a').attributes('href')).toBe('https://suite.example.test/');
   });

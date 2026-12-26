@@ -1,4 +1,4 @@
-// Occurrences of activities as tasks in other JSP-IT Business Suite apps (SUITE_TASK_URLS), such as Business
+// Occurrences of activities as tasks in other Business Suite apps (SUITE_TASK_URLS), such as Business
 // Checklists and Employee Onboarding (integration contract, "Task endpoints"): where a task can go
 // (GET /api/suite/tasks/targets), sending one (POST /api/suite/tasks) and how the tasks are doing
 // (GET /api/suite/tasks?ids=). This server calls the apps with the signed-in person's own access token.
@@ -6,12 +6,13 @@
 // Answers from the other apps are untrusted: their shape is checked, text is only ever shown escaped, and only
 // http(s) URLs are linked.
 import { createHash } from 'node:crypto';
+import { appName, isKnownApp } from '../../../src/domain/app-names.js';
 import { occurrences } from '../../../src/domain/recurrence.js';
 import { APP_ID } from '../config.ts';
 import { transaction, type Db } from '../db/database.ts';
 import type { Lang } from '../auth/sso-messages.ts';
 import { InvalidRecordError, RecordRuleError, type Activity, type RecordStore } from './records.ts';
-import { appName, appOfUrl, CALL_TIMEOUT_MS, readJson, safeLink } from './suite-layer.ts';
+import { appOfUrl, CALL_TIMEOUT_MS, readJson, safeLink } from './suite-layer.ts';
 import { formatDate } from './suite.ts';
 import { clientLinks, taskLinks, type TaskStatus } from './task-links.ts';
 
@@ -78,7 +79,7 @@ const plainText = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.length <= max && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(v) ? v.trim() : null;
 
 /** The name of a configured app before (or without) its answer: the JSP-IT app its host name names, else the host. */
-export const nameForUrl = (base: string): string => appName(appOfUrl(base));
+export const nameForUrl = (base: string, lang: Lang): string => appName(appOfUrl(base), lang);
 
 /** Shortens text to `max` characters (code points), ending with an ellipsis when it was longer. */
 export function shorten(text: string, max: number): string {
@@ -108,11 +109,14 @@ export function occurrenceUrl(publicUrl: string, activityId: string, date: strin
   return url.length <= SOURCE_URL_MAX ? url : `${publicUrl}/#/`;
 }
 
-/** Reads a targets answer; null when its shape is wrong. Targets of a wrong shape are left out. */
-export function parseTargets(body: unknown): { app: string; name: string; targets: TaskTarget[] } | null {
+/**
+ * Reads a targets answer; null when its shape is wrong. Targets of a wrong shape are left out. A JSP-IT app is called
+ * by its name in the person's language, another app by the name it gives.
+ */
+export function parseTargets(body: unknown, lang: Lang): { app: string; name: string; targets: TaskTarget[] } | null {
   if (!isRecord(body) || body.contract !== 1 || typeof body.app !== 'string' || !APP_ID_PATTERN.test(body.app)) return null;
   if (!Array.isArray(body.targets)) return null;
-  const name = plainText(body.name, 100) || appName(body.app);
+  const name = isKnownApp(body.app) ? appName(body.app, lang) : plainText(body.name, 100) || body.app;
   const targets: TaskTarget[] = [];
   const seen = new Set<string>();
   for (const t of body.targets.slice(0, MAX_TARGETS)) {
@@ -190,7 +194,7 @@ export class SuiteTasks {
   private readonly publicUrl: string;
   private readonly now: () => Date;
   private readonly timeoutMs: number;
-  /** Which configured URL answered as which app, and the app's name, learned from the targets answers. */
+  /** Which configured URL answered as which app, and the name of an app that is not JSP-IT's, learned from the targets answers. */
   private readonly appUrls = new Map<string, string>();
   private readonly names = new Map<string, string>();
 
@@ -222,7 +226,7 @@ export class SuiteTasks {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {
-      log?.warn({ url, reason: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'network' }, 'JSP-IT Business Suite app not reachable');
+      log?.warn({ url, reason: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'network' }, 'Business Suite app not reachable');
       return { state: 'unavailable', status: 0 };
     }
     const status = res.status;
@@ -234,13 +238,13 @@ export class SuiteTasks {
     if (status === 403) return drain({ state: 'forbidden', status });
     if (status === 404 || status === 405) return drain({ state: 'unsupported', status });
     if (status !== 200 && status !== 201) {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app answered with an error');
+      log?.warn({ url, status }, 'Business Suite app answered with an error');
       return drain({ state: 'unavailable', status });
     }
     try {
       return { state: 'ok', status, body: await readJson(res) };
     } catch {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app sent an answer that is not JSON');
+      log?.warn({ url, status }, 'Business Suite app sent an answer that is not JSON');
       return { state: 'unavailable', status };
     }
   }
@@ -250,12 +254,12 @@ export class SuiteTasks {
     const answers = await Promise.all(
       this.urls.map(async (base): Promise<TaskSource & { signIn?: true }> => {
         const res = await this.call(`${base}/api/suite/tasks/targets`, { method: 'GET', token, lang }, log);
-        const fallback = { app: null, name: nameForUrl(base), targets: [] };
+        const fallback = { app: null, name: nameForUrl(base, lang), targets: [] };
         if (res.state === 'sign_in') return { ...fallback, state: 'unavailable', signIn: true };
         if (res.state !== 'ok') return { ...fallback, state: res.state };
-        const parsed = parseTargets(res.body);
+        const parsed = parseTargets(res.body, lang);
         if (!parsed) {
-          log?.warn({ url: base }, 'JSP-IT Business Suite app sent targets of the wrong shape');
+          log?.warn({ url: base }, 'Business Suite app sent targets of the wrong shape');
           return { ...fallback, state: 'unavailable' };
         }
         // The first URL that answers as an app is that app; another URL that claims to be it, or the calendar itself,
@@ -266,7 +270,7 @@ export class SuiteTasks {
           return { ...fallback, state: 'unsupported' };
         }
         this.appUrls.set(parsed.app, base);
-        this.names.set(parsed.app, parsed.name);
+        if (!isKnownApp(parsed.app)) this.names.set(parsed.app, parsed.name);
         return { ...parsed, state: 'ok' };
       }),
     );
@@ -317,10 +321,12 @@ export class SuiteTasks {
     if (res.state !== 'ok') return { state: res.state };
     const task = parseTask(res.body, app);
     if (!task) {
-      log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task answer of the wrong shape');
+      log?.warn({ url: base }, 'Business Suite app sent a task answer of the wrong shape');
       return { state: 'unavailable' };
     }
-    const name = this.names.get(app) ?? appName(app);
+    // Saved with the English name; people are shown the name in their own language.
+    const name = this.names.get(app) ?? appName(app, 'en');
+    const shown = appName(app, lang, name);
     // The same task again (a repeated key) keeps the time and person of the first sending; a new task there (the old
     // one was deleted) replaces the link. The activity may have been deleted meanwhile: then 404.
     transaction(this.db, () => {
@@ -341,7 +347,7 @@ export class SuiteTasks {
         .run(activityId, date, app, name, task.id, task.title || body.title, task.url, this.now().toISOString(), user.id);
     });
     const link = clientLinks(taskLinks(this.db, activityId)).find((l) => l.date === date && l.app === app)!;
-    return { state: 'ok', task: link, appName: name };
+    return { state: 'ok', task: { ...link, appName: shown }, appName: shown };
   }
 
   /** Whether any task may still change: one that is not yet done or cancelled. */
@@ -407,7 +413,7 @@ export class SuiteTasks {
           if (res.state !== 'ok') continue;
           const tasks = parseTaskStatuses(res.body, app);
           if (!tasks) {
-            log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task status answer of the wrong shape');
+            log?.warn({ url: base }, 'Business Suite app sent a task status answer of the wrong shape');
             continue;
           }
           for (const r of batch) {

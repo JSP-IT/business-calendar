@@ -122,12 +122,32 @@ describe('single sign-on', () => {
     const status = (await client.get('/api/auth/status')).json();
     expect(status).toMatchObject({
       user: { email: 'new.person@example.com', name: 'Test sub-new', role: 'editor' },
-      sso: { providerName: 'JSP-IT Business Suite' },
+      sso: { providerName: 'Business Suite' },
       suiteUrl: 'https://suite.example.test',
       ssoAuto: false,
       signedOut: false,
     });
     expect(userRow(t, 'new.person@example.com')).toMatchObject({ oidc_subject: 'sub-new', role: 'editor' });
+  });
+
+  it('carries the language chosen in the suite to the first page, once', async () => {
+    const { auth, client } = await signIn(t, provider, person('sub-l', 'lang@example.com', CLIENT_ID, 'viewer'), { chosen: 'fi' });
+    expect(auth.searchParams.get('ui_locales')).toBe('fi');
+    // Not for a page without a session.
+    expect((await t.app.inject({ method: 'GET', url: '/api/auth/status', headers: { cookie: client.language } })).json()).not.toHaveProperty('language');
+    expect((await client.get('/api/auth/status')).json()).toMatchObject({ user: { email: 'lang@example.com' }, language: 'fi' });
+    // Only once: after that the page keeps the language, and the person may choose another one.
+    expect((await client.get('/api/auth/status')).json()).not.toHaveProperty('language');
+  });
+
+  it('ignores a language it does not have', async () => {
+    for (const chosen of [undefined, '', 'sv', 'FI', 'fi&lang=en', 'en%0d%0a']) {
+      const { auth, callback, client } = await signIn(t, provider, person('sub-l', 'lang@example.com', CLIENT_ID, 'viewer'), { chosen });
+      expect(auth.searchParams.has('ui_locales'), chosen).toBe(false);
+      expect(callback.headers.location).toBe('/#/settings');
+      expect(client.language).toBe('');
+      expect((await client.get('/api/auth/status')).json()).not.toHaveProperty('language');
+    }
   });
 
   it('updates name and role from the token at every sign-in', async () => {
@@ -248,7 +268,7 @@ describe('going straight to single sign-on', () => {
 
   it('tells the client to go to single sign-on, at most once a minute', async () => {
     const first = await status();
-    expect(first.json()).toMatchObject({ user: null, ssoAuto: true, signedOut: false, sso: { providerName: 'JSP-IT Business Suite' } });
+    expect(first.json()).toMatchObject({ user: null, ssoAuto: true, signedOut: false, sso: { providerName: 'Business Suite' } });
     const guard = cookieOf(first.headers['set-cookie'], SSO_AUTO_COOKIE)!;
     expect(guard).toBe('bcal_sso_auto=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure');
     const again = await status(guard.split(';')[0]);

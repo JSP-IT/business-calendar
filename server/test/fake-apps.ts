@@ -1,4 +1,4 @@
-// Fake JSP-IT Business Suite apps for tests of the calls the calendar makes: each is a local HTTP server that answers
+// Fake Business Suite apps for tests of the calls the calendar makes: each is a local HTTP server that answers
 // the agenda or the task endpoints as a test tells it to and records what it was asked. No network access is needed.
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

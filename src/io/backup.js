@@ -207,7 +207,7 @@ function httpLink(o, key, path) {
 }
 
 /**
- * A valid link of an occurrence sent as a task to another app of JSP-IT Business Suite (server mode), whose activity
+ * A valid link of an occurrence sent as a task to another app of Business Suite (server mode), whose activity
  * is among the given ids, or BackupError('invalid'). `url` is '' or an http(s) address; `doneAt` is null unless the
  * task is done.
  */

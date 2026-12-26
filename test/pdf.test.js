@@ -41,10 +41,12 @@ describe('PDF export', () => {
     expect(second.getHeight()).toBeGreaterThan(second.getWidth());
     expect(pdf.getTitle()).toBe('Annual plan 2027');
     expect(pdf.getCreationDate()?.toISOString()).toBe('2027-06-15T12:00:00.000Z');
+    expect(pdf.getCreator()).toBe('Vuosikello');
   });
 
   it('writes an empty plan', async () => {
     const pdf = await PDFDocument.load(await renderPdf(input([])));
     expect(pdf.getPageCount()).toBe(2);
+    expect(pdf.getCreator()).toBe('Business Calendar');
   });
 });

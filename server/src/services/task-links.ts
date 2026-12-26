@@ -1,4 +1,4 @@
-// The occurrences of activities sent as tasks to other apps of JSP-IT Business Suite (table activity_tasks): one link
+// The occurrences of activities sent as tasks to other apps of Business Suite (table activity_tasks): one link
 // per occurrence (the activity and its date) and app, with the task's id, title and address there and the status the
 // app last told. The links go with their activity: deleting it deletes them, and backups and the suite's export and
 // import carry them (`suiteTasks`).

@@ -1,5 +1,5 @@
 <script setup>
-// Deadlines from other apps of JSP-IT Business Suite (the layer): read-only details, with a link that opens each one
+// Deadlines from other apps of Business Suite (the layer): read-only details, with a link that opens each one
 // in its own app in a new tab.
 import { computed } from 'vue';
 import { ExternalLink } from '@lucide/vue';

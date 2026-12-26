@@ -77,7 +77,7 @@ function taskRoutes({ targets = () => TARGETS, send = () => ({ state: 'ok', task
 async function start({ role = 'editor', tasks = true, hash = '#/activity/a1/2027-06-12', links = [], routes = {} } = {}) {
   server = fakeServer(plan(), { user: { name: 'Anna Example', email: 'anna@example.com', role } });
   server.suiteTasks = links;
-  Object.assign(session, { mode: 'server', user: server.user, providerName: 'JSP-IT Business Suite', suiteUrl: null, suiteTasks: tasks });
+  Object.assign(session, { mode: 'server', user: server.user, providerName: 'Business Suite', suiteUrl: null, suiteTasks: tasks });
   const asked = taskRoutes(routes);
   window.location.hash = hash;
   const store = await Store.open('en', new RemoteDatabase({ role, language: 'en', storage: localStorage }), 5);
@@ -218,7 +218,7 @@ describe('sending an occurrence as a task', () => {
   it('works in Finnish', async () => {
     localStorage.setItem('business-calendar:settings', JSON.stringify({ language: 'fi', theme: 'system', upcomingDays: 30 }));
     const { wrapper, asked } = await start({ links: [sentTask({ status: 'done', doneAt: '2027-06-14T10:00:00.000Z' })] });
-    expect(dialogs(wrapper)[0].find('.sent-task').text()).toContain('Lähetetty tehtäväksi sovellukseen Business Checklists: VAT return');
+    expect(dialogs(wrapper)[0].find('.sent-task').text()).toContain('Lähetetty tehtäväksi sovellukseen Tarkistuslistat: VAT return');
     expect(dialogs(wrapper)[0].find('.task-status').text()).toBe('Tehty 14.6.2027');
     const send = await openSend(wrapper, 'Lähetä tehtäväksi');
     expect(send.find('h2').text()).toBe('Lähetä tehtäväksi');
