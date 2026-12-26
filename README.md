@@ -137,6 +137,12 @@ and completed activities.
 **Deleting a category** moves its activities and template items to another category you choose. **Deleting a
 person** keeps their activities without a responsible person.
 
+**An email address for a person** (optional, **Settings → People**) tells which activities are whose in JSP-IT Business
+Suite: with **Only my tasks** (in Finnish *Vain omat tehtäväni*), the dashboard's Today shows the activities whose
+responsible person has the address you sign in with. The calendar never sends email. The address is kept with the plan,
+so everyone who can open the plan sees it, and it is in the backups and in the suite's export package. The calendar
+gives it to no other app or service.
+
 **Keyboard:** every part of the wheel is a button: Tab moves between the months, quarters and activities, and
 Enter or Space opens them. The view tabs move with the arrow keys. Dialogs keep focus inside, and Escape closes
 them.
@@ -163,7 +169,7 @@ where the plan stays in your own browser; the server that serves the page only g
 | Local network | Only to load the page | Yes, all the time |
 | Sign-in | None | Single sign-on only |
 | Where the data is | The browser's IndexedDB on this device | SQLite in the `/data` volume of your server |
-| Data this app owns | Activities and their completions, categories, responsible people (names), templates | The same as one shared plan, and the links to the tasks sent to other apps |
+| Data this app owns | Activities and their completions, categories, responsible people (names, and an optional email address), templates | The same as one shared plan, and the links to the tasks sent to other apps |
 | Synchronization | None: every browser has its own plan | None between devices or apps; everyone works on the same plan, and a save based on an old version is refused |
 | Backup and restore | [A JSON file](#backups-and-where-data-is-stored) that you save yourself | [The same file, or the database](#backups-and-moving-a-plan-to-the-server) |
 
@@ -249,7 +255,7 @@ mode, so there are no integrations, only files.
 
 **Limitations:** the calendar and the other apps do not synchronize: moving an activity does not move the task that was
 sent, and nothing is changed in the other apps' records. The other apps' deadlines are not in the PDF, iCalendar or
-backup files. The responsible people are names, so the calendar sends no notifications. How the suite's apps are
+backup files. The calendar sends no notifications and no email. How the suite's apps are
 connected: [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
 
 ## Repeating activities
@@ -460,8 +466,9 @@ The suite's dashboard asks the application, with the signed-in person's access t
   back a year.
 
 `scope=all`, which the dashboard's Today adds to the agenda, changes nothing, because everyone sees the whole plan.
-`mine` is `false` in every item: the responsible people are names in the plan, not users who sign in, and the app does not
-guess from a name. The dashboard's **Only mine** therefore shows nothing of the calendar.
+`mine` is `true` when the activity's responsible person has the [email address](#using-the-application) the person signs in
+with, in any letter case. Names are never compared. The dashboard's **Only my tasks** shows these activities; an activity
+whose responsible person has no address in the plan is nobody's own.
 
 Every role may see them. See the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
@@ -472,7 +479,8 @@ example data and removes it again.
 - `POST /api/suite/demo?tz=<time zone>` (admin) adds the annual plan of an invented small company in the language of
   `Accept-Language`: 24 activities (one-off and monthly or yearly, deadlines, done and overdue ones, some today and
   in the coming days, one marked done earlier today), four invented people, and the person who pressed the button
-  as the responsible person of a share of them. It uses the plan's own categories and adds only the default
+  as the responsible person of a share of them, with their own email address, so that these are their own in Today
+  (a real person in the plan with that address is used as they are). It uses the plan's own categories and adds only the default
   categories that are missing. An earlier demo is replaced, so there is always one set.
 - `DELETE /api/suite/demo` (admin) removes the demo data and nothing else. A real activity for a demo person keeps
   no responsible person, and real activities and template items in a demo category move to the first real
@@ -480,7 +488,7 @@ example data and removes it again.
 - `GET /api/suite/demo` (every role) tells whether demo data is there: `{"demo": {"present": true, "items": 34}}`.
 
 Every record the demo adds is marked as demo data in the database, so removing it never depends on names or
-content. The invented people are names in the plan only: they are no users and cannot sign in.
+content. The invented people are names in the plan only: they have no email address, are no users and cannot sign in.
 
 ### Moving to another suite installation
 
@@ -626,7 +634,8 @@ and for viewers there is no button, and the calendar works as before.
   onboardings the person may add a task to there; the person picks one and presses **Send**. The task gets the
   activity's title, its description, the occurrence's date as the due date, and a link back to the occurrence in the
   calendar. When the activity's responsible person has the same name as exactly one user of the calendar, that
-  user's email address is given as the assignee; the people in the plan are only names, so otherwise there is none.
+  user's email address is given as the assignee; otherwise there is none. The email address of a person in the
+  plan is not used for this.
 - **What the calendar shows:** under the occurrence, "Sent as a task to Business Checklists: VAT return" with a link
   to the task (in a new tab), its status (open, done on a date, or cancelled), and when and by whom it was sent.
 - **Done there, done here:** when the task is done in the other app, the occurrence is marked done in the calendar,
@@ -675,8 +684,9 @@ too slow or answered something else), `GET /api/suite-bar` answers 204: no bell 
 to the suite stays as it is. The person is never asked to sign in for the bar. Both routes are rate limited per
 client address.
 
-The calendar has no notifications of its own for the suite's bell: the people responsible for activities are names
-in the plan, not users who sign in, so nothing in the plan is addressed to one person. `GET /api/suite/notifications`
+The calendar has no notifications of its own for the suite's bell: the people responsible for activities are
+people in the plan, not users who sign in, and their optional email address only tells whose activities are whose in
+Today. `GET /api/suite/notifications`
 answers 404, which the dashboard reads as "no notifications".
 
 ### API

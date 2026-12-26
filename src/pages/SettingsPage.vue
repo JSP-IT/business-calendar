@@ -5,7 +5,7 @@
 import { computed, ref } from 'vue';
 import { Download, Plus, Trash2, Upload } from '@lucide/vue';
 import { initialData, LANGUAGES, THEMES } from '../domain/defaults.js';
-import { BackupError, backupFileName, createBackup, LIMITS, parseBackup } from '../io/backup.js';
+import { BackupError, backupFileName, createBackup, LIMITS, parseBackup, readEmail } from '../io/backup.js';
 import { download, readText } from '../files.js';
 import { language, t } from '../i18n/index.js';
 import { notify } from '../notify.js';
@@ -44,6 +44,18 @@ function rename(event, item, update) {
     event.target.value = item.name;
     notify(t('settings.nameRequired'), 'error');
   }
+}
+
+/** Saves a person's email address on change; an empty one removes it, an invalid one is refused like an empty name. */
+function changeEmail(event, person) {
+  const email = readEmail(event.target.value);
+  if (email === null) {
+    event.target.value = person.email ?? '';
+    notify(t('settings.emailInvalid'), 'error');
+    return;
+  }
+  event.target.value = email;
+  props.store.updatePerson(person.id, { email });
 }
 
 function addCategory() {
@@ -204,15 +216,29 @@ async function clearAll() {
     <section class="card settings-section" aria-labelledby="settings-people">
       <h2 id="settings-people">{{ t('settings.people') }}</h2>
       <p class="muted small">{{ t('settings.peopleHelp') }}</p>
+      <p id="settings-email-help" class="muted small">{{ t('settings.emailHelp') }}</p>
       <ul v-if="state.persons.length" class="edit-list">
-        <li v-for="p in state.persons" :key="p.id">
+        <li v-for="p in state.persons" :key="p.id" class="person-row">
           <input
             class="grow"
             :value="p.name"
             :readonly="!canEdit()"
             :maxlength="LIMITS.name"
             :aria-label="t('settings.nameOf', { name: p.name })"
-            @change="rename($event, p, (id, name) => store.updatePerson(id, name))"
+            @change="rename($event, p, (id, name) => store.updatePerson(id, { name }))"
+          />
+          <input
+            v-if="canEdit() || p.email"
+            class="grow"
+            type="email"
+            autocomplete="off"
+            :value="p.email ?? ''"
+            :readonly="!canEdit()"
+            :maxlength="LIMITS.email"
+            :placeholder="t('settings.email')"
+            :aria-label="t('settings.emailOf', { name: p.name })"
+            aria-describedby="settings-email-help"
+            @change="changeEmail($event, p)"
           />
           <span class="muted small">{{ t('settings.activities', { count: countFor(p.id) }) }}</span>
           <button v-if="canEdit()" type="button" class="icon-button" :aria-label="t('settings.deletePerson', { name: p.name })" @click="deletingPerson = p"><Trash2 :size="16" aria-hidden="true" /></button>

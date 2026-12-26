@@ -117,6 +117,8 @@ describe('records', () => {
       ['/api/activities/a1', [activity()]],
       ['/api/categories/c1', { name: 'Board', color: 'red' }],
       ['/api/persons/p2', { name: ' ' }],
+      ['/api/persons/p2', { name: 'Mikko', email: 'mikko' }],
+      ['/api/persons/p2', { name: 'Mikko', email: null }],
       ['/api/templates/t1', { ...PLAN.templates[0], items: [{ ...PLAN.templates[0]!.items[0], categoryId: 'nope' }] }],
       ['/api/templates/builtin-annual', { ...PLAN.templates[0], id: 'builtin-annual' }],
       ['/api/activities/bad%20id', activity({ id: 'bad id' })],
@@ -138,6 +140,10 @@ describe('records', () => {
     // The id may be left out of the data: it comes from the address.
     const category = await editor.put('/api/categories/C-2', { data: { name: 'Board', color: '#ABCDEF', note: 'x' }, version: 0 });
     expect(category.json().data).toEqual({ id: 'C-2', name: 'Board', color: '#abcdef' });
+    // The email address of a person is optional.
+    const mikko = await editor.put('/api/persons/p2', { data: { name: 'Mikko', email: ' Mikko@example.com ' }, version: 0 });
+    expect(mikko.json().data).toEqual({ id: 'p2', name: 'Mikko', email: 'Mikko@example.com' });
+    expect((await editor.put('/api/persons/p2', { data: { name: 'Mikko' }, version: 1 })).json().data).toEqual({ id: 'p2', name: 'Mikko' });
   });
 
   it('refuses a change made from an old version with the current record', async () => {

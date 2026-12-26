@@ -1,7 +1,7 @@
 // The numbers, the "Today" feed and the agenda this app gives JSP-IT Business Suite (integration contract version 1).
 // Occurrences come from the app's own recurrence code (src/domain/recurrence.js, shared with the web client), so the
 // dashboard counts exactly what the calendar shows. Everyone with a role in the app sees the whole plan, so the
-// answers are the same for every role, with and without the agenda's `scope=all`.
+// answers are the same for every role, with and without the agenda's `scope=all`; only `mine` depends on the person.
 import { createHash } from 'node:crypto';
 import { addDays } from '../../../src/domain/dates.js';
 import { emptyFilter, upcoming } from '../../../src/domain/plan.js';
@@ -30,11 +30,8 @@ export interface FeedItem {
   detail?: string;
   tone: Tone;
   url: string;
-  /**
-   * Always false: the people responsible are names in the plan, not users who sign in, so the app cannot tell which
-   * activities are the person's own, and it does not guess from the name.
-   */
-  mine: false;
+  /** Whether the activity is the signed-in person's own (see ownActivity). */
+  mine: boolean;
 }
 
 /** The day of the feed: a calendar date and the IANA time zone that defines it. */
@@ -150,6 +147,15 @@ function describer(plan: Plan): (a: Activity) => string[] {
 }
 
 /**
+ * Tells whether an activity is the signed-in person's own: its responsible person has the email address the person
+ * signs in with, in any letter case. Never compared by name, as two people can have the same one.
+ */
+function ownActivity(plan: Plan, email: string): (a: Activity) => boolean {
+  const own = new Set(plan.persons.filter((p) => p.email?.toLowerCase() === email.toLowerCase()).map((p) => p.id));
+  return (a) => own.has(a.personId);
+}
+
+/**
  * The tone of an occurrence: done is good, open before today is overdue (danger) whether it is a deadline or not, as in
  * the calendar, and open today is a warning. A coming deadline is a warning too, any other coming activity neutral.
  */
@@ -164,10 +170,11 @@ function occurrenceTone(date: string, done: boolean, deadline: boolean, today: s
  * category and the responsible person. The feed and the agenda share these items, so an occurrence has the same id in
  * both: the activity and the date.
  */
-function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange, today: string): Ranked[] {
+function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange, today: string, email: string): Ranked[] {
   const l = labels[lang];
   const url = calendarUrl(publicUrl);
   const who = describer(plan);
+  const isOwn = ownActivity(plan, email);
   const starts = new Map<string, number>();
   const startOf = (date: string) => {
     let start = starts.get(date);
@@ -195,7 +202,7 @@ function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaR
         ...(detail ? { detail: clip(detail, 200) } : {}),
         tone: occurrenceTone(o.date, o.done, a.deadline, today),
         url,
-        mine: false,
+        mine: isOwn(a),
       },
     };
   });
@@ -207,14 +214,15 @@ function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaR
  * - agenda: every activity that occurs on the date (see agendaEntries).
  * - activity: occurrences marked done during the day, up to now (good).
  */
-export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: FeedDay, now: Date): FeedItem[] {
+export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: FeedDay, now: Date, email: string): FeedItem[] {
   const l = labels[lang];
   const url = calendarUrl(publicUrl);
   const who = describer(plan);
+  const isOwn = ownActivity(plan, email);
 
   const start = startOfDayInZone(day.date, day.tz);
   const end = Math.min(startOfDayInZone(addDays(day.date, 1), day.tz), now.getTime() + 1);
-  const ranked = agendaEntries(plan, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz }, dateInZone(now, day.tz));
+  const ranked = agendaEntries(plan, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz }, dateInZone(now, day.tz), email);
 
   for (const a of plan.activities) {
     for (const [date, stamp] of Object.entries(a.done)) {
@@ -234,7 +242,7 @@ export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: F
           ...(detail ? { detail: clip(detail, 200) } : {}),
           tone: 'good',
           url,
-          mine: false,
+          mine: isOwn(a),
         },
       });
     }
@@ -247,8 +255,8 @@ export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: F
 }
 
 /** The agenda items of every day of a range, as in the feed, sorted by time and id; at most MAX_AGENDA_ITEMS. */
-export function suiteAgendaItems(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange, now: Date): FeedItem[] {
-  return agendaEntries(plan, lang, publicUrl, range, dateInZone(now, range.tz))
+export function suiteAgendaItems(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange, now: Date, email: string): FeedItem[] {
+  return agendaEntries(plan, lang, publicUrl, range, dateInZone(now, range.tz), email)
     .sort((a, b) => a.at - b.at || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0))
     .slice(0, MAX_AGENDA_ITEMS)
     .map((r) => r.item);

@@ -35,7 +35,8 @@ npm run licenses       # licences of the production dependencies
   `server/test/isolated.test.ts` covers it. Nothing connects out in local mode.
 - **Content-Security-Policy.** `connect-src 'self'`, no inline scripts or styles. The policy is written in `nginx.conf`,
   `server/src/app.ts`, `index.html` and the README; `server/test/policy.test.ts` refuses a difference.
-- **Data.** The app owns activities, completions, categories, responsible people (names, not users) and templates. No shared
+- **Data.** The app owns activities, completions, categories, responsible people (names with an optional
+  email address, not users; `mine` compares the address, never the name) and templates. No shared
   database and no two-way synchronization: of a task that was sent, keep only the id, link, title and last known status. Other
   apps' deadlines are shown and never saved.
 - **Between applications.** Tasks go one way, by a person's action, with that person's own token and a stable

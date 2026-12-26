@@ -1409,6 +1409,15 @@ textarea {
   text-align: right;
 }
 
+/* A name and an email address, on two lines when they do not fit on one. */
+.edit-list .person-row {
+  flex-wrap: wrap;
+}
+
+.person-row .grow {
+  flex: 1 1 11rem;
+}
+
 .grow {
   flex: 1;
   min-width: 0;

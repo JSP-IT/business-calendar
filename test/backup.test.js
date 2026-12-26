@@ -40,6 +40,22 @@ describe('backups', () => {
     expect(backupFileName(new Date('2027-06-15T12:00:00.000Z'))).toBe('business-calendar-backup-2027-06-15.json');
   });
 
+  it('keeps a person’s email address, trimmed, and reads files that have none', () => {
+    const old = valid();
+    expect(old.persons.every((p) => !('email' in p))).toBe(true);
+    expect(parseBackup(JSON.stringify(old)).persons).toEqual(old.persons);
+    const read = (email) => {
+      const b = structuredClone(old);
+      b.persons[0].email = email;
+      return () => parseBackup(JSON.stringify(b)).persons[0];
+    };
+    expect(read(' Aino.Virtanen@example.com ')()).toEqual({ ...old.persons[0], email: 'Aino.Virtanen@example.com' });
+    for (const none of ['', '  ', undefined]) expect(read(none)()).toEqual(old.persons[0]);
+    for (const bad of ['aino', 'aino@', 'a b@example.com', 'a@b@c', `${'x'.repeat(250)}@example.com`, 'a\u0007@example.com', null, 5]) {
+      expect(codeOf(read(bad)), String(bad)).toBe('invalid:persons[0].email');
+    }
+  });
+
   it('drops unknown fields', () => {
     const b = valid();
     b.activities[0].extra = '<script>';

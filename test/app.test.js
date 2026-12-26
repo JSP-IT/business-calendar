@@ -216,6 +216,26 @@ describe('application', () => {
     expect(wrapper.find('.notices').text()).toContain('A name cannot be empty.');
   });
 
+  it('gives a person an optional email address', async () => {
+    const { wrapper, store } = await start(withPlan());
+    await go(wrapper, '#/settings');
+    const input = wrapper.find('[aria-label="Email address of Aino Virtanen"]');
+    expect(wrapper.find(`#${input.attributes('aria-describedby')}`).text()).toContain('No email is sent');
+    await input.setValue(' Aino@example.com ');
+    expect(store.state.persons[0]).toMatchObject({ name: 'Aino Virtanen', email: 'Aino@example.com' });
+    // An invalid address is refused and the old one is shown again.
+    await input.setValue('aino');
+    expect(store.state.persons[0].email).toBe('Aino@example.com');
+    expect(input.element.value).toBe('Aino@example.com');
+    expect(wrapper.find('.notices').text()).toContain('This is not an email address.');
+    // A new name keeps the address, and an empty address removes it.
+    await wrapper.find('[aria-label="Name of Aino Virtanen"]').setValue('Aino Laine');
+    expect(store.state.persons[0]).toMatchObject({ name: 'Aino Laine', email: 'Aino@example.com' });
+    await wrapper.find('[aria-label="Email address of Aino Laine"]').setValue('');
+    expect(store.state.persons[0]).not.toHaveProperty('email');
+    await store.flush();
+  });
+
   it('exports and imports a backup, refusing a broken one', async () => {
     const { wrapper, store } = await start(withPlan());
     await go(wrapper, '#/settings');

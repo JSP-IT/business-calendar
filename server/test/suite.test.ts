@@ -456,11 +456,55 @@ describe('the same logic as in the calendar', () => {
     for (const scope of ['', '&scope=', '&scope=team', '&scope=all&scope=x']) expect(await agenda(t, token, '2027-05-01', '2027-06-30', scope), scope).toEqual(all);
   });
 
-  it('never says that an activity is the person’s own, not even for the same name as the responsible person’s', async () => {
-    const t = await withPlan();
-    const token = await provider.sign({ ...person('sub-aino', 'aino@example.com', CLIENT_ID, 'editor'), name: 'Aino Virtanen' });
-    const items = [...(await agenda(t, token, '2027-05-01', '2027-06-30')), ...((await call(t, `/api/suite/feed?date=${TODAY}`, token)).json() as Feed).items];
-    expect(items.some((i) => i.detail?.includes('Aino Virtanen'))).toBe(true);
-    expect(items.every((i) => i.mine === false)).toBe(true);
+  describe('whose activity it is', () => {
+    const PEOPLE = [
+      { id: 'own', name: 'Aino Virtanen', email: '  Aino.Virtanen@Example.com ' },
+      { id: 'namesake', name: 'Aino Virtanen', email: 'other.aino@example.com' },
+      { id: 'nameless', name: 'Aino Virtanen' },
+    ];
+    const plan = {
+      ...PLAN,
+      persons: PEOPLE,
+      activities: ['own', 'namesake', 'nameless', ''].map((personId) => ({
+        ...base,
+        id: `for-${personId || 'nobody'}`,
+        title: `For ${personId || 'nobody'}`,
+        categoryId: 'sales',
+        personId,
+        date: TODAY,
+        // Done today, so that the feed has both kinds of items.
+        done: { [TODAY]: `${TODAY}T05:00:00.000Z` },
+      })),
+      templates: [],
+    };
+    const signedIn = (sub: string, email: string, role: string) => provider.sign({ ...person(sub, email, CLIENT_ID, role), name: 'Aino Virtanen' });
+    const mine = async (t: TestApp, token: string) => {
+      const feed = ((await call(t, `/api/suite/feed?date=${TODAY}&tz=Europe/Helsinki`, token)).json() as Feed).items;
+      expect(feed.map((i) => i.kind).sort()).toEqual([...Array(4).fill('activity'), ...Array(4).fill('agenda')]);
+      const items = [...feed, ...(await agenda(t, token, TODAY, TODAY))];
+      expect(items.every((i) => typeof i.mine === 'boolean')).toBe(true);
+      return items.filter((i) => i.mine).map((i) => i.id);
+    };
+
+    it.each(ROLES)('is the %s’s own by the email address in any letter case, never by name', async (role) => {
+      const t = await withPlan(plan);
+      const items = [`activity:for-own:${TODAY}`, `activity:for-own:${TODAY}`, `done:for-own:${TODAY}`];
+      expect((await mine(t, await signedIn('sub-aino', 'aino.virtanen@example.com', role))).sort()).toEqual(items);
+      expect((await mine(t, await signedIn('sub-aino', 'AINO.Virtanen@EXAMPLE.com', role))).sort()).toEqual(items);
+      // Another person with the same name has their own; a third, whose address nobody in the plan has, has nothing.
+      expect(await mine(t, await signedIn('sub-other', 'other.aino@example.com', role))).toContain(`done:for-namesake:${TODAY}`);
+      expect(await mine(t, await signedIn('sub-third', 'third@example.com', role))).toEqual([]);
+    });
+
+    it('follows a change of the address in the plan', async () => {
+      const t = await withPlan(plan);
+      const token = await signedIn('sub-third', 'third@example.com', 'viewer');
+      const editor = await as(t, provider, 'editor');
+      const change = async (data: object, version: number) => expect((await editor.put('/api/persons/nameless', { data, version })).statusCode).toBe(200);
+      await change({ name: 'Aino Virtanen', email: 'Third@example.com' }, 1);
+      expect(await mine(t, token)).toContain(`activity:for-nameless:${TODAY}`);
+      await change({ name: 'Aino Virtanen', email: '' }, 2);
+      expect(await mine(t, token)).toEqual([]);
+    });
   });
 });

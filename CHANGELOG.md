@@ -12,6 +12,11 @@ All notable changes to this project are documented in this file. The format is b
   in local mode as before, and if single sign-on (`OIDC_ISSUER`) is set as well, the server does not start and tells
   why, so that nobody opens connections by mistake.
 
+- People in the plan can have an email address (optional, in the settings). With it, the activities a person is
+  responsible for are their own in JSP-IT Business Suite, so the dashboard's Today shows them with **Only my tasks**. No
+  email is sent, and the address stays in the plan, its backups and the suite's export package. Older backups work as
+  before. The suite's example data has the address of the person who adds it.
+
 ### Fixed
 
 - The dashboard's Today in JSP-IT Business Suite now lists every overdue activity that the card's number counts (up to 84
@@ -20,8 +25,6 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- Today's **Only mine** in the dashboard shows nothing of the calendar, because the responsible people are names in the
-  plan and not users.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
   protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
   and checks that nothing is sent anywhere.

@@ -105,7 +105,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
    * The person behind a JSP-IT Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
-  const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; role: Role } | null> => {
+  const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; email: string; role: Role } | null> => {
     reply.header('Cache-Control', 'no-store');
     const bearer = /^Bearer +([A-Za-z0-9._~+/-]+=*) *$/i.exec(req.headers.authorization ?? '')?.[1];
     if (!bearer) {
@@ -130,7 +130,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       reply.status(403).send({ error: 'forbidden', message: 'No access to this app' });
       return null;
     }
-    return { lang: pickLang(req.headers['accept-language']), userId: link.userId, role };
+    const { email } = ctx.db.prepare('SELECT email FROM users WHERE id = ?').get(link.userId) as { email: string };
+    return { lang: pickLang(req.headers['accept-language']), userId: link.userId, email, role };
   };
 
   /** As suitePerson, for the app's most privileged role only. */
@@ -157,7 +158,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     const q = parse(suiteFeedQuery, req.query);
     // Without them: today in the app's own time zone.
     const day = { date: q.date ?? ctx.today(), tz: q.tz ?? serverTimeZone() };
-    return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.records.plan(), person.lang, publicUrl, day, ctx.now()) };
+    return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.records.plan(), person.lang, publicUrl, day, ctx.now(), person.email) };
   });
 
   /**
@@ -170,7 +171,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     if (!person) return reply;
     const q = parse(suiteAgendaQuery, req.query);
     const range = { from: q.from, to: q.to, tz: q.tz ?? serverTimeZone() };
-    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range, ctx.now()) };
+    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range, ctx.now(), person.email) };
   });
 
   // Demo data for JSP-IT Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
@@ -196,7 +197,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       const q = parse(suiteDemoQuery, req.query);
       const tz = q.tz ?? serverTimeZone();
       const now = ctx.now();
-      const user = ctx.db.prepare('SELECT id, name FROM users WHERE id = ?').get(person.userId) as { id: number; name: string };
+      const user = ctx.db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(person.userId) as { id: number; name: string; email: string };
       addDemo(ctx.db, ctx.records, person.lang, { today: formatInZone(now.getTime(), tz).slice(0, 10), tz, now }, user);
       return answer();
     });
