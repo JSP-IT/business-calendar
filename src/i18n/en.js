@@ -153,6 +153,10 @@ export const en = {
   'settings.newCategory': 'New category',
   'settings.newCategoryColor': 'Colour of the new category',
   'settings.newPerson': 'New person',
+  'settings.email': 'Email address',
+  'settings.emailOf': 'Email address of {name}',
+  'settings.emailHelp': 'You can add an email address so that the person’s activities are their own in JSP-IT Business Suite. No email is sent to it.',
+  'settings.emailInvalid': 'This is not an email address.',
   'settings.deleteCategory': 'Delete category {name}',
   'settings.deleteCategoryTitle': 'Delete category?',
   'settings.deleteCategoryText': '"{name}" has {count} activities. Move them to:',
@@ -210,6 +214,7 @@ export const en = {
   'signIn.redirecting': 'Signing in…',
   'signIn.signOut': 'Sign out',
   'suite.link': 'JSP-IT Business Suite',
+  'suite.short': 'Suite',
   'suite.back': 'Back to JSP-IT Business Suite',
   // The suite bar: the bell and the administrators' messages.
   'suiteBar.notifications': 'Notifications',

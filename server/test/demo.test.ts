@@ -14,11 +14,11 @@ afterAll(async () => {
 const TODAY = '2027-06-15';
 const NOW = new Date(`${TODAY}T09:00:00`);
 
-type Item = { id: string; kind: string; time: string; allDay: boolean; title: string; detail?: string; tone: string; url: string };
+type Item = { id: string; kind: string; time: string; allDay: boolean; title: string; detail?: string; tone: string; url: string; mine: boolean };
 type Activity = { id: string; title: string; categoryId: string; personId: string; date: string; recurrence: string; done: Record<string, string> };
 type Plan = {
   categories: { id: string; name: string }[];
-  persons: { id: string; name: string }[];
+  persons: { id: string; name: string; email?: string }[];
   activities: Activity[];
   templates: { id: string; items: { categoryId: string }[] }[];
   versions: Record<string, Record<string, number>>;
@@ -141,13 +141,32 @@ describe('suite demo: adding', () => {
     expect(plan.activities.find((a) => a.title === 'Key account meeting')).toMatchObject({ personId: caller.id, date: TODAY, done: { [TODAY]: '2027-06-15T04:45:00.000Z' } });
   });
 
-  it('uses a real person with the caller’s name as they are', async () => {
-    const t = await withPlan({ ...PLAN, persons: [...PLAN.persons, { id: 'me', name: 'Test sub-admin' }] });
+  it('uses a real person with the caller’s email address as they are, and nobody by name', async () => {
+    const real = [{ id: 'namesake', name: 'Test sub-admin' }, { id: 'me', name: 'Boss', email: 'Admin@Example.com' }];
+    const t = await withPlan({ ...PLAN, persons: [...PLAN.persons, ...real] });
+    const before = realRows(t);
     await addDemo(t);
     expect(demoRows(t)).toEqual({ activities: 24, categories: 5, persons: 4 });
+    expect(realRows(t)).toEqual(before);
     const plan = await data(t);
-    expect(plan.persons.filter((p) => p.name === 'Test sub-admin').map((p) => p.id)).toEqual(['me']);
     expect(plan.activities.filter((a) => a.personId === 'me')).toHaveLength(7);
+    expect(plan.activities.filter((a) => a.personId === 'namesake')).toHaveLength(0);
+  });
+
+  it('makes a share of the activities the own ones of the person who added it, and of nobody else', async () => {
+    const t = await withPlan();
+    await addDemo(t);
+    const plan = await data(t);
+    // Only the person who added it has an address; the invented people have none.
+    expect(plan.persons.filter((p) => p.email).map((p) => [p.name, p.email])).toEqual([['Test sub-admin', 'admin@example.com']]);
+    const mine = async (bearer: string) => {
+      const res = await call(t, 'GET', '/api/suite/agenda?from=2027-05-01&to=2027-07-15&scope=all', bearer);
+      return (res.json() as { items: Item[] }).items.filter((i) => i.mine);
+    };
+    const own = await mine(await token('admin'));
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.every((i) => i.detail?.includes('Test sub-admin'))).toBe(true);
+    expect(await mine(await token('admin', 'another'))).toEqual([]);
   });
 
   it('replaces an earlier demo, so there is always one set', async () => {
@@ -196,7 +215,7 @@ describe('suite demo: adding', () => {
     const activity = feed.items.filter((i) => i.kind === 'activity');
     expect(agenda.map((i) => [i.title, i.tone])).toEqual([
       ['Deadline: VAT return and payment', 'warning'],
-      ['Activity: Induction for a new employee', 'neutral'],
+      ['Activity: Induction for a new employee', 'warning'],
       ['Activity: Key account meeting', 'good'],
     ]);
     expect(agenda.filter((i) => i.detail?.includes('Test sub-admin'))).toHaveLength(2);

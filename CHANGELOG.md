@@ -6,6 +6,35 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Signing out of JSP-IT Business Suite, or of any app of it, now ends the session in this app too, so that nobody stays
+  signed in on a shared computer. The single sign-on provider has to be set up to tell the app; see the README.
+- `ISOLATED_MODE=true` for the container and the Node.js server: they make no connections to other servers. The app works
+  in local mode as before, and if single sign-on (`OIDC_ISSUER`) is set as well, the server does not start and tells
+  why, so that nobody opens connections by mistake.
+- People in the plan can have an email address (optional, in the settings). With it, the activities a person is
+  responsible for are their own in JSP-IT Business Suite, so the dashboard's Today shows them with **Only my tasks**. No
+  email is sent, and the address stays in the plan, its backups and the suite's export package. Older backups work as
+  before. The suite's example data has the address of the person who adds it.
+
+### Fixed
+
+- The pages, the templates among them, no longer scroll sideways on narrow phones, and the header fits at every width.
+- The dashboard's Today in JSP-IT Business Suite now lists every overdue activity that the card's number counts (up to 84
+  days back). Before, an overdue activity was listed only if it was marked as a deadline. Activities that are due today
+  and not done are highlighted in the same way.
+
+### Changed
+
+- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and has
+  a shorter text on narrow screens.
+- The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
+  protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
+  and checks that nothing is sent anywhere.
+- The README tells which operating modes there are, what works when a connection is missing, and what is exchanged with
+  the other JSP-IT applications.
+
 ## [0.7.5] - 2026-12-26
 
 ### Changed

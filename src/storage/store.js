@@ -180,8 +180,13 @@ export class Store {
     return person;
   }
 
-  updatePerson(id, name) {
-    this.state.persons = this.state.persons.map((p) => (p.id === id ? { ...p, name } : p));
+  /** Changes the name or the email address; an empty address removes it. */
+  updatePerson(id, changes) {
+    this.state.persons = this.state.persons.map((p) => {
+      if (p.id !== id) return p;
+      const { email, ...person } = { ...p, ...changes };
+      return email ? { ...person, email } : person;
+    });
     this.savePersons();
   }
 

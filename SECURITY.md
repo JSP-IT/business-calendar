@@ -37,6 +37,8 @@ exposes the person's provider tokens or sends them anywhere else than the config
   other apps of JSP-IT Business Suite listed there, and with `SUITE_URL` the suite's dashboard (`SUITE_INTERNAL_URL`,
   for the suite bar). For an occurrence sent as a task, the server keeps the other app's name, the task's id, title,
   address and status, and who sent it and when.
+- **Isolated mode (from version 0.8.0):** with `ISOLATED_MODE=true` the server makes no outbound connections. It serves
+  local mode only; together with `OIDC_ISSUER`, or with any other value than `true` or `false`, it refuses to start.
 - **Sign-in and sessions (server mode):** single sign-on only, with the OpenID Connect authorization code flow, PKCE,
   `state` and `nonce`; the ID token is validated (signature, issuer, audience, expiry, nonce). There are no
   passwords. Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Strict` cookie (`Secure`
@@ -79,7 +81,7 @@ exposes the person's provider tokens or sends them anywhere else than the config
   lowest role until single sign-on links them by their verified email address.
 - **Output:** all text is rendered through Vue templates, which escape it, and the PDF is drawn with pdf-lib as plain
   text. ESLint refuses raw HTML (`v-html`, `innerHTML`) in the source. A strict Content-Security-Policy (in
-  [nginx.conf](nginx.conf) and sent by the server of the Docker image) allows scripts, styles, images and fonts only from the site itself,
+  [nginx.conf](nginx.conf), sent by the server of the Docker image and written in `index.html`) allows scripts, styles, images and fonts only from the site itself,
   no plugins, no framing and no form submissions.
 - **iCalendar export:** text values are escaped as RFC 5545 requires (backslashes, commas, semicolons and line
   breaks), so activity text cannot add properties or events to the file. Lines are folded without splitting
@@ -95,7 +97,8 @@ exposes the person's provider tokens or sends them anywhere else than the config
 ## Deployment recommendations
 
 - Serve the application over HTTPS with the headers from [nginx.conf](nginx.conf), in particular the
-  Content-Security-Policy. The Docker image sends them itself.
+  Content-Security-Policy. The Docker image sends them itself. From version 0.8.0 `index.html` carries the same policy for hosts that send no headers, except
+  `frame-ancestors`, which works only as a header.
 - In server mode, run the container behind an HTTPS reverse proxy with an `https://` `PUBLIC_URL` (the cookies are
   then `Secure` and the server sends `Strict-Transport-Security`), keep the client secret in a file
   (`OIDC_CLIENT_SECRET_FILE`), keep the `/data` volume on an encrypted disk and back it up, and give the `admin`

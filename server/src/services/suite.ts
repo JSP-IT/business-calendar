@@ -1,9 +1,10 @@
 // The numbers, the "Today" feed and the agenda this app gives JSP-IT Business Suite (integration contract version 1).
 // Occurrences come from the app's own recurrence code (src/domain/recurrence.js, shared with the web client), so the
 // dashboard counts exactly what the calendar shows. Everyone with a role in the app sees the whole plan, so the
-// answers are the same for every role.
+// answers are the same for every role, with and without the agenda's `scope=all`; only `mine` depends on the person.
 import { createHash } from 'node:crypto';
 import { addDays } from '../../../src/domain/dates.js';
+import { emptyFilter, upcoming } from '../../../src/domain/plan.js';
 import { expand } from '../../../src/domain/recurrence.js';
 import type { Lang } from '../auth/sso-messages.ts';
 import { formatInZone, startOfDayInZone } from './dates.ts';
@@ -29,6 +30,8 @@ export interface FeedItem {
   detail?: string;
   tone: Tone;
   url: string;
+  /** Whether the activity is the signed-in person's own (see ownActivity). */
+  mine: boolean;
 }
 
 /** The day of the feed: a calendar date and the IANA time zone that defines it. */
@@ -51,8 +54,6 @@ export const MAX_AGENDA_ITEMS = 500;
 export const MAX_AGENDA_DAYS = 92;
 /** The summary's window of upcoming activities, in days after today. */
 export const UPCOMING_DAYS = 7;
-/** Overdue activities are counted up to a year back, like the calendar's "Needs attention" list. */
-const OVERDUE_DAYS = 365;
 
 const labels = {
   en: {
@@ -94,34 +95,34 @@ export function formatDate(iso: string, lang: Lang): string {
   return `${d} ${MONTHS_SHORT[m - 1]} ${y}`;
 }
 
+/** The calendar date of a moment in a time zone. */
+const dateInZone = (now: Date, tz: string) => formatInZone(now.getTime(), tz).slice(0, 10);
+
 /** Warning and danger only for a value that is not zero. */
 const tone = (value: number, nonZero: Tone): Tone => (value === 0 ? 'neutral' : nonZero);
 
 /** The calendar page: it shows the year, the overdue activities and the coming ones. */
 const calendarUrl = (publicUrl: string) => `${publicUrl}/#/`;
 
-/** Open (not done) occurrences between two dates. */
-function open(activities: Activity[], from: string, to: string): number {
-  return expand(activities, from, to).filter((o) => !o.done).length;
-}
-
 /**
  * Up to four numbers: overdue activities, activities due today and in the next seven days that are not done yet,
- * and all activities of the year (every occurrence counts, as in the calendar's progress).
+ * and all activities of the year (every occurrence counts, as in the calendar's progress). What is open comes from the
+ * calendar's own "Needs attention" list.
  */
 export function suiteSummaryItems(plan: Plan, today: string, lang: Lang, publicUrl: string): SummaryItem[] {
   const l = labels[lang];
   const { activities } = plan;
-  const overdue = open(activities, addDays(today, -OVERDUE_DAYS), addDays(today, -1));
-  const dueToday = open(activities, today, today);
-  const upcoming = open(activities, addDays(today, 1), addDays(today, UPCOMING_DAYS));
+  const attention = upcoming(activities, today, UPCOMING_DAYS, emptyFilter());
+  const overdue = attention.overdue.length;
+  const dueToday = attention.soon.filter((o) => o.date === today).length;
+  const next = attention.soon.length - dueToday;
   const year = today.slice(0, 4);
   const thisYear = expand(activities, `${year}-01-01`, `${year}-12-31`).length;
   const url = calendarUrl(publicUrl);
   return [
     { id: 'overdue', label: l.overdue, value: overdue, tone: tone(overdue, 'danger'), url },
     { id: 'due_today', label: l.due_today, value: dueToday, tone: tone(dueToday, 'warning'), url },
-    { id: 'due_next_7_days', label: l.upcoming, value: upcoming, tone: 'neutral', url },
+    { id: 'due_next_7_days', label: l.upcoming, value: next, tone: 'neutral', url },
     { id: 'this_year', label: l.this_year, value: thisYear, tone: 'neutral', url },
   ];
 }
@@ -146,14 +147,34 @@ function describer(plan: Plan): (a: Activity) => string[] {
 }
 
 /**
- * Every occurrence between two dates (inclusive), all day at the start of its day in the zone; a deadline that is not
- * done yet is a warning, a done occurrence is good. The detail names the category and the responsible person. The
- * feed and the agenda share these items, so an occurrence has the same id in both: the activity and the date.
+ * Tells whether an activity is the signed-in person's own: its responsible person has the email address the person
+ * signs in with, in any letter case. Never compared by name, as two people can have the same one.
  */
-function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange): Ranked[] {
+function ownActivity(plan: Plan, email: string): (a: Activity) => boolean {
+  const own = new Set(plan.persons.filter((p) => p.email?.toLowerCase() === email.toLowerCase()).map((p) => p.id));
+  return (a) => own.has(a.personId);
+}
+
+/**
+ * The tone of an occurrence: done is good, open before today is overdue (danger) whether it is a deadline or not, as in
+ * the calendar, and open today is a warning. A coming deadline is a warning too, any other coming activity neutral.
+ */
+function occurrenceTone(date: string, done: boolean, deadline: boolean, today: string): Tone {
+  if (done) return 'good';
+  if (date < today) return 'danger';
+  return date === today || deadline ? 'warning' : 'neutral';
+}
+
+/**
+ * Every occurrence between two dates (inclusive), all day at the start of its day in the zone. The detail names the
+ * category and the responsible person. The feed and the agenda share these items, so an occurrence has the same id in
+ * both: the activity and the date.
+ */
+function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange, today: string, email: string): Ranked[] {
   const l = labels[lang];
   const url = calendarUrl(publicUrl);
   const who = describer(plan);
+  const isOwn = ownActivity(plan, email);
   const starts = new Map<string, number>();
   const startOf = (date: string) => {
     let start = starts.get(date);
@@ -169,7 +190,7 @@ function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaR
     const detail = [...who(a), ...(o.done ? [l.isDone] : [])].join(' · ');
     return {
       at: start,
-      rank: a.deadline && !o.done ? 0 : 1,
+      rank: o.done ? 2 : a.deadline ? 0 : 1,
       title: a.title,
       item: {
         // "activity:" + id + ":" + date stays within the 80 characters of a feed id.
@@ -179,8 +200,9 @@ function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaR
         allDay: true,
         title: clip(fill(a.deadline ? l.deadline : l.activity, { title: a.title }), 160),
         ...(detail ? { detail: clip(detail, 200) } : {}),
-        tone: o.done ? 'good' : a.deadline ? 'warning' : 'neutral',
+        tone: occurrenceTone(o.date, o.done, a.deadline, today),
         url,
+        mine: isOwn(a),
       },
     };
   });
@@ -192,14 +214,15 @@ function agendaEntries(plan: Plan, lang: Lang, publicUrl: string, range: AgendaR
  * - agenda: every activity that occurs on the date (see agendaEntries).
  * - activity: occurrences marked done during the day, up to now (good).
  */
-export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: FeedDay, now: Date): FeedItem[] {
+export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: FeedDay, now: Date, email: string): FeedItem[] {
   const l = labels[lang];
   const url = calendarUrl(publicUrl);
   const who = describer(plan);
+  const isOwn = ownActivity(plan, email);
 
   const start = startOfDayInZone(day.date, day.tz);
   const end = Math.min(startOfDayInZone(addDays(day.date, 1), day.tz), now.getTime() + 1);
-  const ranked = agendaEntries(plan, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz });
+  const ranked = agendaEntries(plan, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz }, dateInZone(now, day.tz), email);
 
   for (const a of plan.activities) {
     for (const [date, stamp] of Object.entries(a.done)) {
@@ -208,7 +231,7 @@ export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: F
       const detail = [...who(a), ...(date !== day.date ? [fill(l.planned, { date: formatDate(date, lang) })] : [])].join(' · ');
       ranked.push({
         at,
-        rank: 2,
+        rank: 3,
         title: a.title,
         item: {
           id: `done:${feedId(a.id)}:${date}`,
@@ -219,6 +242,7 @@ export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: F
           ...(detail ? { detail: clip(detail, 200) } : {}),
           tone: 'good',
           url,
+          mine: isOwn(a),
         },
       });
     }
@@ -231,8 +255,8 @@ export function suiteFeedItems(plan: Plan, lang: Lang, publicUrl: string, day: F
 }
 
 /** The agenda items of every day of a range, as in the feed, sorted by time and id; at most MAX_AGENDA_ITEMS. */
-export function suiteAgendaItems(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange): FeedItem[] {
-  return agendaEntries(plan, lang, publicUrl, range)
+export function suiteAgendaItems(plan: Plan, lang: Lang, publicUrl: string, range: AgendaRange, now: Date, email: string): FeedItem[] {
+  return agendaEntries(plan, lang, publicUrl, range, dateInZone(now, range.tz), email)
     .sort((a, b) => a.at - b.at || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0))
     .slice(0, MAX_AGENDA_ITEMS)
     .map((r) => r.item);

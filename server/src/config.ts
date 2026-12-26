@@ -51,6 +51,10 @@ export interface Config {
    * "Send as a task"; it is also off in local mode.
    */
   suiteTaskUrls: string[];
+  /** ISOLATED_MODE: no outbound connections at all, so local mode only. */
+  isolated: boolean;
+  /** Names of the settings that isolated mode ignores; the values are never logged. */
+  ignoredSettings: string[];
 }
 
 export interface OidcConfig {
@@ -162,12 +166,43 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
   }
 }
 
+/** Settings that need a connection to another system. Local mode never uses them, and isolated mode tells so. */
+const OUTBOUND = [
+  'OIDC_CLIENT_ID',
+  'OIDC_CLIENT_SECRET',
+  'OIDC_CLIENT_SECRET_FILE',
+  'OIDC_PROVIDER_NAME',
+  'SUITE_URL',
+  'SUITE_INTERNAL_URL',
+  'SUITE_AGENDA_URLS',
+  'SUITE_TASK_URLS',
+] as const;
+
+/**
+ * ISOLATED_MODE is `true` or `false` (the default). Anything else stops the start, so that a typing error never leaves
+ * an installation connecting out. Server mode signs people in only through the provider, so it cannot be isolated:
+ * the start stops instead of quietly serving local mode, which would hide the organisation's shared data.
+ */
+function isolation(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'isolated' | 'ignoredSettings'> {
+  const value = env.ISOLATED_MODE?.trim() ?? '';
+  if (!['', 'true', 'false'].includes(value)) errors.push('ISOLATED_MODE must be true or false');
+  if (value !== 'true') return { isolated: false, ignoredSettings: [] };
+  if (env.OIDC_ISSUER?.trim()) {
+    errors.push(
+      'ISOLATED_MODE=true does not work with OIDC_ISSUER: server mode needs connections to the single sign-on provider. ' +
+        'Remove OIDC_ISSUER to use local mode, which makes no connections and keeps the data in each browser, or remove ISOLATED_MODE',
+    );
+  }
+  return { isolated: true, ignoredSettings: OUTBOUND.filter((name) => env[name]?.trim()) };
+}
+
 /**
  * Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). Server mode has no password
  * sign-in at all, so it cannot start without a complete single sign-on configuration.
  */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteAgendaUrls' | 'suiteTaskUrls'> {
+function loadSso(env: NodeJS.ProcessEnv): Omit<Config, 'host' | 'port' | 'databasePath' | 'clientDir' | 'cookieSecure' | 'sessionIdleMinutes' | 'sessionMaxHours' | 'trustProxy' | 'logLevel'> {
   const errors: string[] = [];
+  const isolated = isolation(env, errors);
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
   const suiteInternalUrl = baseUrl('SUITE_INTERNAL_URL', env.SUITE_INTERNAL_URL, errors);
@@ -191,6 +226,7 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'mode' | 'publicUrl' | 'o
   if (errors.length) throw new Error(`Invalid configuration: ${errors.join('; ')}`);
   // Calls to other apps use the signed-in person's token: without single sign-on there is none.
   return {
+    ...isolated,
     mode: oidc ? 'server' : 'local',
     publicUrl,
     oidc,

@@ -5,8 +5,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { APP_ID } from '../config.ts';
 import { atLeast, parse, parseCookies, sessionCookie, type ServerContext } from '../http.ts';
 import { linkIdentity } from '../auth/link.ts';
-import { OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
-import { createSession, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
+import { LogoutTokenError, OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
+import { createSession, endProviderSessions, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type Lang, type SsoError } from '../auth/sso-messages.ts';
 import { formatInZone, serverTimeZone } from '../services/dates.ts';
 import { addDemo } from '../services/demo.ts';
@@ -37,6 +37,43 @@ function sameString(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/**
+ * Signing out of JSP-IT Business Suite, or of any app of it, ends this app's sessions too: the provider (Keycloak) posts
+ * a signed logout token here, usually at the app's internal address (OpenID Connect Back-Channel Logout 1.0). The
+ * signature is the authorization, so there are no cookies and no CSRF header. No rate limit either: the provider is one
+ * address for everyone, and refusing it would leave people signed in.
+ */
+async function registerBackchannelLogout(app: FastifyInstance, ctx: ServerContext): Promise<void> {
+  // Only a form of at most 64 KB; everything else is an invalid request.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, done) =>
+    done(null, new URLSearchParams(String(body))),
+  );
+  app.setErrorHandler((err: { statusCode?: number }, req, reply) => {
+    const ours = !err.statusCode || err.statusCode >= 500;
+    if (ours) req.log.error(err);
+    return reply.status(ours ? 500 : 400).send({ error: ours ? 'internal' : 'invalid_request' });
+  });
+
+  app.post('/auth/oidc/backchannel-logout', { onRequest: async (_req, reply) => void reply.header('Cache-Control', 'no-store') }, async (req, reply) => {
+    const token = req.body instanceof URLSearchParams ? req.body.get('logout_token') : null;
+    if (!token) return reply.status(400).send({ error: 'invalid_request' });
+    try {
+      const ended = endProviderSessions(ctx.db, await ctx.oidc.verifyLogoutToken(token));
+      req.log.info({ ended }, 'signed out by the provider');
+      return reply.status(200).send();
+    } catch (err) {
+      if (err instanceof LogoutTokenError) {
+        req.log.warn({ reason: err.message }, 'logout token refused');
+        return reply.status(400).send({ error: 'invalid_request' });
+      }
+      if (!(err instanceof OidcUnavailableError)) throw err;
+      req.log.warn({ reason: err.message }, 'logout token could not be checked');
+      return reply.status(503).send({ error: 'unavailable' });
+    }
+  });
+}
+
 export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext): Promise<void> {
   const policy = { idleMinutes: ctx.config.sessionIdleMinutes, maxHours: ctx.config.sessionMaxHours };
   const maxAge = ctx.config.sessionMaxHours * 3600;
@@ -49,6 +86,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     const lang = pickLang(req.headers['accept-language']);
     return reply.status(status).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(ssoErrorPage(error, lang, APP_NAMES[lang]));
   };
+
+  // In a scope of its own: only this route takes a form.
+  await app.register(async (scope) => registerBackchannelLogout(scope, ctx));
 
   app.get('/auth/oidc/error.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(SSO_ERROR_CSS));
 
@@ -105,7 +145,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
    * The person behind a JSP-IT Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
-  const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; role: Role } | null> => {
+  const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; email: string; role: Role } | null> => {
     reply.header('Cache-Control', 'no-store');
     const bearer = /^Bearer +([A-Za-z0-9._~+/-]+=*) *$/i.exec(req.headers.authorization ?? '')?.[1];
     if (!bearer) {
@@ -130,7 +170,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       reply.status(403).send({ error: 'forbidden', message: 'No access to this app' });
       return null;
     }
-    return { lang: pickLang(req.headers['accept-language']), userId: link.userId, role };
+    const { email } = ctx.db.prepare('SELECT email FROM users WHERE id = ?').get(link.userId) as { email: string };
+    return { lang: pickLang(req.headers['accept-language']), userId: link.userId, email, role };
   };
 
   /** As suitePerson, for the app's most privileged role only. */
@@ -157,19 +198,20 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     const q = parse(suiteFeedQuery, req.query);
     // Without them: today in the app's own time zone.
     const day = { date: q.date ?? ctx.today(), tz: q.tz ?? serverTimeZone() };
-    return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.records.plan(), person.lang, publicUrl, day, ctx.now()) };
+    return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.records.plan(), person.lang, publicUrl, day, ctx.now(), person.email) };
   });
 
   /**
    * Every day from `from` to `to` (at most 92 days) for JSP-IT Business Suite: the same agenda items as the feed, with
-   * the same ids for the same activity on the same day, so clients can merge them.
+   * the same ids for the same activity on the same day, so clients can merge them. The dashboard's `scope=all` changes
+   * nothing: every role sees the whole plan.
    */
   app.get('/api/suite/agenda', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     const q = parse(suiteAgendaQuery, req.query);
     const range = { from: q.from, to: q.to, tz: q.tz ?? serverTimeZone() };
-    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range) };
+    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range, ctx.now(), person.email) };
   });
 
   // Demo data for JSP-IT Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
@@ -195,7 +237,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
       const q = parse(suiteDemoQuery, req.query);
       const tz = q.tz ?? serverTimeZone();
       const now = ctx.now();
-      const user = ctx.db.prepare('SELECT id, name FROM users WHERE id = ?').get(person.userId) as { id: number; name: string };
+      const user = ctx.db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(person.userId) as { id: number; name: string; email: string };
       addDemo(ctx.db, ctx.records, person.lang, { today: formatInZone(now.getTime(), tz).slice(0, 10), tz, now }, user);
       return answer();
     });

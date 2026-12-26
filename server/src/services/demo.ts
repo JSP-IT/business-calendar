@@ -7,7 +7,7 @@ import { occurrences } from '../../../src/domain/recurrence.js';
 import type { Lang } from '../auth/sso-messages.ts';
 import { transaction, type Db } from '../db/database.ts';
 import { instantInZone, startOfDayInZone } from './dates.ts';
-import type { Activity, RecordStore } from './records.ts';
+import type { Activity, Person, RecordStore } from './records.ts';
 
 type CategoryId = 'finance' | 'hr' | 'marketing' | 'sales' | 'maintenance' | 'quality' | 'development';
 type Text = { fi: string; en: string };
@@ -166,11 +166,12 @@ export function demoActivities(lang: Lang, day: DemoDay, people: (string | null)
  * Replaces the demo data with a fresh set in one transaction and returns the number of demo records.
  *
  * - Categories: the plan's own categories with the default ids are used; a missing one is added as demo data.
- * - People: four invented people, and the person who added the demo (`callerName`), who is responsible for a share
- *   of the activities. A real person with exactly that name is used as they are; otherwise one is added as demo data.
+ * - People: four invented people, and the person who added the demo, who is responsible for a share of the activities.
+ *   A real person with their email address is used as they are; otherwise one with their name and address is added as
+ *   demo data, so that these activities are their own in the suite's Today. A real person is never found by name.
  * - Activities: see ACTIVITIES.
  */
-export function addDemo(db: Db, records: RecordStore, lang: Lang, day: DemoDay, user: { id: number; name: string }): number {
+export function addDemo(db: Db, records: RecordStore, lang: Lang, day: DemoDay, user: { id: number; name: string; email: string }): number {
   return transaction(db, () => {
     records.removeDemo(user.id);
     const put = <T extends { id: string }>(kind: 'categories' | 'persons' | 'activities', data: T) => records.put(kind, data.id, data, 0, user.id, { demo: true });
@@ -181,12 +182,11 @@ export function addDemo(db: Db, records: RecordStore, lang: Lang, day: DemoDay, 
       if (used.has(id) && !categories.has(id)) put('categories', defaultCategory(id, lang)!);
     }
 
-    const callerName = user.name.trim().slice(0, 100);
-    const own = records.list<{ id: string; name: string }>('persons').find((p) => p.data.name.trim().toLowerCase() === callerName.toLowerCase());
+    const own = records.list<Person>('persons').find((p) => p.data.email?.toLowerCase() === user.email.toLowerCase());
     let callerId = own?.id;
     if (!callerId) {
       callerId = newId();
-      put('persons', { id: callerId, name: callerName });
+      put('persons', { id: callerId, name: user.name.trim().slice(0, 100), email: user.email });
     }
     const people: (string | null)[] = [callerId];
     for (const name of PEOPLE) {

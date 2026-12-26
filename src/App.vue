@@ -1,8 +1,8 @@
 <script setup>
 // The application shell: header with navigation and save status, the current page and status messages. In server
-// mode the header also shows the signed-in person, sign-out and a link back to the suite.
+// mode the header also shows the signed-in person and sign-out and starts with a link back to the suite.
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
-import { Bell, CalendarDays, LayoutGrid, LayoutTemplate, LogOut, Settings } from '@lucide/vue';
+import { ArrowLeft, Bell, CalendarDays, LayoutTemplate, LogOut, Settings } from '@lucide/vue';
 import logo from './assets/logo.svg';
 import { language, t } from './i18n/index.js';
 import { dismiss, notices, notify } from './notify.js';
@@ -117,12 +117,19 @@ const links = computed(() => [
   { href: '#/templates', label: t('nav.templates'), icon: LayoutTemplate },
   { href: '#/settings', label: t('nav.settings'), icon: Settings },
 ]);
+// First in the header at every width, with a shorter text where there is little room.
+const suiteLink = computed(() => (isServer() && session.suiteUrl ? `${session.suiteUrl}${session.suiteUrl.endsWith('/') ? '' : '/'}` : ''));
 const saveText = computed(() => (state.status === 'saved' && isServer() ? t('save.savedServer') : t(`save.${state.status}`)));
 </script>
 
 <template>
   <a class="skip-link" href="#main" @click.prevent="onHash">{{ t('nav.skip') }}</a>
-  <header class="app-header">
+  <header class="app-header" :class="{ 'app-header-server': isServer() }">
+    <a v-if="suiteLink" class="suite-link" :href="suiteLink" :aria-label="t('suite.link')">
+      <ArrowLeft :size="16" aria-hidden="true" />
+      <span class="suite-long">{{ t('suite.link') }}</span>
+      <span class="suite-short">{{ t('suite.short') }}</span>
+    </a>
     <a class="brand" href="#/">
       <img :src="logo" alt="" width="28" height="28" />
       <span>{{ t('app.name') }}</span>
@@ -138,7 +145,6 @@ const saveText = computed(() => (state.status === 'saved' && isServer() ? t('sav
     </nav>
     <span class="save-status" :class="state.status" role="status">{{ saveText }}</span>
     <div v-if="isServer()" class="account">
-      <a v-if="session.suiteUrl" class="nav-link" :href="session.suiteUrl"><LayoutGrid :size="18" aria-hidden="true" /><span>{{ t('suite.link') }}</span></a>
       <a v-if="session.suiteUrl && suiteBar.state.bar" class="suite-bell" :href="suiteBar.state.bar.panelUrl" :title="t('suiteBar.notifications')" :aria-label="bellLabel">
         <Bell :size="18" aria-hidden="true" />
         <span v-if="suiteBar.state.bar.unread > 0" class="suite-bell-badge" aria-hidden="true">{{ badgeText(suiteBar.state.bar.unread) }}</span>
@@ -147,7 +153,7 @@ const saveText = computed(() => (state.status === 'saved' && isServer() ? t('sav
         <span>{{ session.user?.name }}</span>
         <span class="muted small">{{ t(`role.${session.user?.role}`) }}</span>
       </span>
-      <button type="button" class="button button-small" :disabled="signingOut" @click="signOut"><LogOut :size="16" aria-hidden="true" />{{ t('signIn.signOut') }}</button>
+      <button type="button" class="button button-small" :disabled="signingOut" @click="signOut"><LogOut :size="16" aria-hidden="true" /><span class="sign-out-text">{{ t('signIn.signOut') }}</span></button>
     </div>
   </header>
   <div v-if="suiteMessages.length" class="suite-banners">

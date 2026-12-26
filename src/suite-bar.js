@@ -1,5 +1,5 @@
 // The suite bar of JSP-IT Business Suite (server mode with SUITE_URL): a bell with the person's unread notifications
-// next to the link back to the dashboard, and the administrators' messages as banners under the header. The page asks
+// in the header, and the administrators' messages as banners under the header. The page asks
 // its own server (GET /api/suite-bar), which asks the dashboard with the person's own sign-in; the browser never gets
 // a token. On any error nothing is shown, and the link back to the dashboard stays as it is. Texts are shown as plain
 // text (Vue escapes them).

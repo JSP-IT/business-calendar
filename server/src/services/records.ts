@@ -26,6 +26,8 @@ export interface Category {
 export interface Person {
   id: string;
   name: string;
+  /** Tells which signed-in user the person is, for `mine` in the suite's Today; never written to. */
+  email?: string;
 }
 export interface Activity {
   id: string;

@@ -13,6 +13,7 @@ export const LIMITS = {
   title: 200,
   description: 4000,
   name: 100,
+  email: 254,
   categories: 50,
   persons: 200,
   activities: 5000,
@@ -29,6 +30,7 @@ const APP_ID = /^[a-z0-9-]{1,40}$/;
 
 /** Identifiers of categories, people, activities and templates. */
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 // Control characters other than tab and line breaks are refused in text.
 // eslint-disable-next-line no-control-regex -- control characters are exactly what this pattern looks for
@@ -112,10 +114,24 @@ export function readCategory(value, path) {
   return { id: string(o, 'id', path, 64, { pattern: ID }), name: string(o, 'name', path, LIMITS.name, { required: true }), color: string(o, 'color', path, 7, { pattern: COLOR }).toLowerCase() };
 }
 
-/** A valid person, or BackupError('invalid'). */
+/** An email address without the spaces around it, '' when there is none, or null when it is not an address. */
+export function readEmail(value) {
+  if (value === undefined) return '';
+  if (typeof value !== 'string') return null;
+  const email = value.trim();
+  return email === '' || (email.length <= LIMITS.email && EMAIL.test(email) && !CONTROL.test(email)) ? email : null;
+}
+
+/**
+ * A valid person, or BackupError('invalid'). The email address is optional: files made before it existed have none,
+ * and a person without one is stored without the field.
+ */
 export function readPerson(value, path) {
   const o = object(value, path);
-  return { id: string(o, 'id', path, 64, { pattern: ID }), name: string(o, 'name', path, LIMITS.name, { required: true }) };
+  const person = { id: string(o, 'id', path, 64, { pattern: ID }), name: string(o, 'name', path, LIMITS.name, { required: true }) };
+  const email = readEmail(o.email);
+  if (email === null) fail(`${path}.email`);
+  return email ? { ...person, email } : person;
 }
 
 /** A valid activity whose category and person are among the given ids, or BackupError('invalid'). */

@@ -14,14 +14,9 @@ date and an optional **monthly or yearly repeat**. Mark each occurrence **done**
 **ready-made annual plan** for a small business, save your own year as a **template**, and **export** the plan as a
 **PDF** or an **iCalendar** file. The interface is in **Finnish and English**, with **light and dark themes**.
 
-It works in two ways:
-
-- **Local mode** (the default): there is **no server, no account and no external service**. The application is a
-  static web page, and your plan is stored only in your own browser (IndexedDB).
-- **Server mode** (optional, switched on by configuration): the plan is stored on your organisation's server and
-  shared by everyone there. People sign in with **single sign-on** (OpenID Connect, such as Keycloak in
-  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and their **role** decides whether they can
-  view, edit or administer the plan. See [Server mode](#server-mode).
+It works on its own, without a server, an account or any other application: the plan stays in your own browser. An
+organisation can also share one plan on its own server with single sign-on. See
+[Operating Modes and Deployment Options](#operating-modes-and-deployment-options).
 
 ![The annual planning wheel with upcoming deadlines](docs/screenshots/wheel.png)
 
@@ -31,6 +26,8 @@ It works in two ways:
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [Using the application](#using-the-application)
+- [Operating Modes and Deployment Options](#operating-modes-and-deployment-options)
+- [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [Repeating activities](#repeating-activities)
 - [Exports: PDF and iCalendar](#exports-pdf-and-icalendar)
 - [Backups and where data is stored](#backups-and-where-data-is-stored)
@@ -140,9 +137,126 @@ and completed activities.
 **Deleting a category** moves its activities and template items to another category you choose. **Deleting a
 person** keeps their activities without a responsible person.
 
+**An email address for a person** (optional, **Settings → People**) tells which activities are whose in JSP-IT Business
+Suite: with **Only my tasks** (in Finnish *Vain omat tehtäväni*), the dashboard's Today shows the activities whose
+responsible person has the address you sign in with. The calendar never sends email. The address is kept with the plan,
+so everyone who can open the plan sees it, and it is in the backups and in the suite's export package. The calendar
+gives it to no other app or service.
+
 **Keyboard:** every part of the wheel is a button: Tab moves between the months, quarters and activities, and
 Enter or Space opens them. The view tabs move with the arrow keys. Dialogs keep focus inside, and Escape closes
 them.
+
+## Operating Modes and Deployment Options
+
+Business Calendar works alone: it needs no other JSP-IT application and no settings. The default is **local mode**,
+where the plan stays in your own browser; the server that serves the page only gives out files.
+
+| Mode | Support | In this app |
+|---|---|---|
+| Standalone | Supported | The default. Planning, repeats, templates and exports work without the suite or any other application. |
+| Server | Supported | Optional. `OIDC_ISSUER` turns it on: one shared plan on your server, with single sign-on and roles. See [Server mode](#server-mode). |
+| Local | Supported | The default. The plan is in the browser of one device, and the page connects only to the address it came from. |
+| Offline | Partially supported | A page that is already open goes on working and saving in local mode. Opening or reloading the page needs the web server: there is no offline start, by design. |
+| Isolated | Partially supported **from version 0.8.0** | Local mode makes no outbound connections, and `ISOLATED_MODE=true` makes sure that a container stays that way. The shared server mode needs single sign-on, so it cannot be isolated. |
+| Headless | Not supported | The plan is made on the screen, and the results already come out as PDF, iCalendar and JSON files, so a command-line tool would save no step. |
+| Suite-integrated | Supported | Optional, in server mode as a part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
+
+| | Local mode | Server mode |
+|---|---|---|
+| Needs a server | Any static web server, or the container | The container and an OpenID Connect provider |
+| Internet | Not needed | Not needed when the provider is in your own network |
+| Local network | Only to load the page | Yes, all the time |
+| Sign-in | None | Single sign-on only |
+| Where the data is | The browser's IndexedDB on this device | SQLite in the `/data` volume of your server |
+| Data this app owns | Activities and their completions, categories, responsible people (names, and an optional email address), templates | The same as one shared plan, and the links to the tasks sent to other apps |
+| Synchronization | None: every browser has its own plan | None between devices or apps; everyone works on the same plan, and a save based on an old version is refused |
+| Backup and restore | [A JSON file](#backups-and-where-data-is-stored) that you save yourself | [The same file, or the database](#backups-and-moving-a-plan-to-the-server) |
+
+### When something is not available
+
+| Not available | What happens |
+|---|---|
+| Internet | Nothing changes, as long as your own web server and, in server mode, the sign-in provider can be reached. |
+| The web server, local mode | An open page goes on working and saving. The first PDF export after loading the page needs one more file of the app, so it can fail until the server is back. The page cannot be reloaded; the plan is safe in the browser. |
+| The app's server, server mode | Unsaved changes stay in the open page and are sent again. Do not close the page before they are saved. |
+| The sign-in provider, server mode | Nobody new can sign in. Those who are signed in go on until their session ends, but the other apps' deadlines and tasks stop when the access token has expired. |
+| Another app of the suite | Its deadlines are missing, and a note names the app; the other apps' deadlines are shown. A task cannot be sent to it: nothing is recorded, and you can try again later. |
+| The suite's dashboard | The notification bell and the administrators' messages are missing. Everything else works. |
+
+### Examples
+
+**One person, nothing leaves the computer.** Start the container, open http://localhost:8080 and choose **Templates →
+Small business annual cycle → Apply**. No settings, no account:
+
+```bash
+docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/business-calendar:0.7
+```
+
+**A company that wants to be sure that the app connects nowhere** (from version 0.8.0). The page opens on the local
+network, everyone has a plan of their own in their own browser, and the server refuses to start if somebody later adds
+single sign-on to it:
+
+```bash
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp -e ISOLATED_MODE=true ghcr.io/jsp-it/business-calendar:0.8
+```
+
+**An office with one common plan.** The accountant, the property manager and the sales team see the same wheel, and
+only editors change it. Use the suite, which sets everything, or run the app with your own sign-in provider: see
+[Running it](#running-it).
+
+**Limitations:** local mode does not move the plan between browsers or devices by itself; use a backup file. Server mode
+has one plan per server and no passwords of its own. `ISOLATED_MODE=true` together with `OIDC_ISSUER` stops the start
+with an explanation, because sign-in needs a connection to the provider. It limits only the app's own server: use the
+firewall or an internal container network to limit everything else on the machine. How the modes work in the whole suite:
+[Operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
+
+## Integrations with other JSP-IT applications
+
+Every integration is optional, and all but the files need server mode. In local mode the calendar talks to no other
+application.
+
+| Application | Integration | Data exchanged | Requirements |
+|---|---|---|---|
+| [Business Checklists](https://github.com/JSP-IT/business-checklists) | [An activity as a task](#sending-activities-as-tasks) | **Out:** title, description, date, a link back and the assignee's email address. **In:** the task's status | `SUITE_TASK_URLS`; editor or administrator here, and a role there that may add tasks |
+| [Employee Onboarding](https://github.com/JSP-IT/employee-onboarding) | [An activity as a task](#sending-activities-as-tasks) of an onboarding | The same as above | `SUITE_TASK_URLS`; editor or administrator here, and the right to that onboarding there |
+| Business Checklists, Meeting Minutes, Office Booking, Contract Reminder, Document Expiry Tracker, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner and JSP-StaffManager | [Their deadlines and events on the calendar](#other-apps-deadlines) | **In:** title, time, status and a link. Shown only, never saved in the plan | `SUITE_AGENDA_URLS`, and a role in the other app |
+| [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Coming activities as topics of a meeting | **Out:** the activities of the chosen days | `SUITE_AGENDA_URLS` in Meeting Minutes, nothing here |
+| [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Numbers and the day's activities](#jsp-it-business-suite-dashboard) | **Out:** the numbers of activities, and the activities by day | Single sign-on of the suite |
+| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications and the messages. **Out:** that a message was dismissed | `SUITE_URL` |
+| JSP-IT Business Suite dashboard | Example data, and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
+| Any program | Files | **Out:** iCalendar, PDF and JSON backup. **In:** JSON backup | None; works also in local mode |
+
+- **A task to Business Checklists:** the VAT return of 12 June is in the plan. The editor opens it, chooses **Send as a
+  task** and the checklist "Month-end". When the bookkeeper ticks the task there, the activity is marked done here.
+- **A task to Employee Onboarding:** the activity "Book the safety training" goes to the onboarding of the person who
+  starts on Monday, with its date.
+- **Other apps' deadlines:** when you plan the campaign of October, you see on the same page that the lease has to be
+  terminated by 15 October (Contract Reminder) and that the meeting room is booked.
+- **Topics for a meeting:** the secretary of the management meeting picks next month's activities from the calendar in
+  Meeting Minutes.
+- **iCalendar:** export the financial deadlines and import the file into Outlook. A newer export updates the same events
+  in programs that support it.
+
+**Configuration.** The suite sets everything. Outside it, set `OIDC_ISSUER`, `PUBLIC_URL` and the client secret, and
+then only the addresses you want to use: see [Running it](#running-it).
+
+**Sign-in and roles.** The calendar's server asks the other apps with the signed-in person's own access token, so
+everyone sees only what they may see there, and needs a role in both apps. There are no shared passwords or service
+accounts between the apps. The roles of the calendar are in [Roles](#roles).
+
+**Who owns the data.** The calendar owns the activities. A task that was sent belongs to the app that received it; the
+calendar keeps a link and the last known status. Sending again gives the same task, not a second one. The other apps
+own their deadlines, and the calendar keeps them for at most a minute.
+
+**When the other side is away.** The plan works as before; see
+[When something is not available](#when-something-is-not-available). With `ISOLATED_MODE=true` the app runs in local
+mode, so there are no integrations, only files.
+
+**Limitations:** the calendar and the other apps do not synchronize: moving an activity does not move the task that was
+sent, and nothing is changed in the other apps' records. The other apps' deadlines are not in the PDF, iCalendar or
+backup files. The calendar sends no notifications and no email. How the suite's apps are
+connected: [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
 
 ## Repeating activities
 
@@ -221,11 +335,14 @@ answers 404, which also means local mode).
 - **Failures:** when the server cannot be reached, unsaved changes stay on the page and are saved again shortly.
   When the session has ended, a banner asks the person to sign in again in a new tab; the waiting changes are
   saved when they come back.
-- The header shows the signed-in person, their role, a **Sign out** button and, with `SUITE_URL`, a link back to
-  the suite dashboard. Signing out also ends the single sign-on session.
+- With `SUITE_URL`, the header starts with a link back to the suite dashboard, **← JSP-IT Business Suite** (**← Suite**
+  on narrow screens). At the other end are the signed-in person, their role and a **Sign out** button. Signing out also
+  ends the single sign-on session. The other way round, signing out of the suite or of another app of it ends the
+  calendar's session in that browser too, when the provider is [set up](#running-it) to tell the calendar.
+  An open page then asks to sign in again.
 - **Other apps' deadlines:** with `SUITE_AGENDA_URLS`, the calendar can show the deadlines, meetings, bookings and
   tasks of the suite's other apps on top of the plan. See [Other apps' deadlines](#other-apps-deadlines).
-- **Notifications and messages of the suite:** with `SUITE_URL`, a bell next to the link back to the suite shows the
+- **Notifications and messages of the suite:** with `SUITE_URL`, a bell in the header shows the
   person's unread notifications, and the suite administrators' messages appear under the header. See
   [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
 - **Send as a task:** with `SUITE_TASK_URLS`, an editor can send an occurrence of an activity as a task to Business
@@ -256,7 +373,10 @@ Register the application at the provider as a confidential client (in the suite 
 - client id `business-calendar` (or set `OIDC_CLIENT_ID`);
 - redirect URI `PUBLIC_URL/auth/oidc/callback` and post-logout redirect URI `PUBLIC_URL/`;
 - the authorization code flow with PKCE (`S256`) and the scopes `openid profile email`;
-- client roles `viewer`, `editor` and `admin` in `resource_access.<client id>.roles`.
+- client roles `viewer`, `editor` and `admin` in `resource_access.<client id>.roles`;
+- for signing out everywhere at once, the back-channel logout URL `<address>/auth/oidc/backchannel-logout` with the
+  session id included (in Keycloak, **Backchannel logout session required**), where `<address>` is one at which the
+  provider reaches this app: `PUBLIC_URL`, or an internal address such as `http://calendar:8080`.
 
 Then run the image with the settings, a volume for `/data` and HTTPS in front of it:
 
@@ -304,6 +424,7 @@ plan fills it with the seven example categories, as in local mode.
 | Setting | Default | Meaning |
 |---|---|---|
 | `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns server mode on. |
+| `ISOLATED_MODE` | `false` | **From version 0.8.0.** `true` makes sure that the server makes no outbound connections: it serves local mode, and with `OIDC_ISSUER` it refuses to start and tells why. Any other value than `true` or `false` stops the start too. |
 | `PUBLIC_URL` | – | The application's public address, for example `https://calendar.example.com`. Required in server mode: the sign-in addresses and the links on the suite dashboard are built from it. |
 | `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
@@ -338,13 +459,22 @@ plan fills it with the seven example categories, as in local mode.
 The suite's dashboard asks the application, with the signed-in person's access token, for:
 
 - **Numbers** (`GET /api/suite/summary`): overdue activities that are not done (up to a year back), activities due
-  today, activities in the next 7 days, and all activities this year. Each links to the calendar.
+  today, activities in the next 7 days, and all activities this year. Each links to the calendar. What is overdue
+  comes from the same rule as the calendar's **Needs attention** list.
 - **The day's feed** (`GET /api/suite/feed?date=YYYY-MM-DD&tz=<time zone>`): the activities planned on the day
-  (all day, with the category and the responsible person; deadlines that are not done are highlighted), and the
-  activities marked done during the day, up to now.
+  (all day, with the category and the responsible person), and the activities marked done during the day, up to now.
+  What is not done yet is highlighted (`warning`) today, and overdue (`danger`) on an earlier day.
 - **The agenda** (`GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<time zone>`): the feed's planned
   activities for every day of a range of at most 92 days, repeats included, sorted by day (at most 500). An
   activity on a day has the same id as in that day's feed (`activity:<id>:<date>`), so the suite can merge them.
+  An activity that is not done stays on its day as overdue, whether it is marked as a deadline or not, so the dashboard's
+  Today lists as many overdue activities as the number says. Today asks for 84 days back; the number and the calendar go
+  back a year.
+
+`scope=all`, which the dashboard's Today adds to the agenda, changes nothing, because everyone sees the whole plan.
+`mine` is `true` when the activity's responsible person has the [email address](#using-the-application) the person signs in
+with, in any letter case. Names are never compared. The dashboard's **Only my tasks** shows these activities; an activity
+whose responsible person has no address in the plan is nobody's own.
 
 Every role may see them. See the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
@@ -355,7 +485,8 @@ example data and removes it again.
 - `POST /api/suite/demo?tz=<time zone>` (admin) adds the annual plan of an invented small company in the language of
   `Accept-Language`: 24 activities (one-off and monthly or yearly, deadlines, done and overdue ones, some today and
   in the coming days, one marked done earlier today), four invented people, and the person who pressed the button
-  as the responsible person of a share of them. It uses the plan's own categories and adds only the default
+  as the responsible person of a share of them, with their own email address, so that these are their own in Today
+  (a real person in the plan with that address is used as they are). It uses the plan's own categories and adds only the default
   categories that are missing. An earlier demo is replaced, so there is always one set.
 - `DELETE /api/suite/demo` (admin) removes the demo data and nothing else. A real activity for a demo person keeps
   no responsible person, and real activities and template items in a demo category move to the first real
@@ -363,7 +494,7 @@ example data and removes it again.
 - `GET /api/suite/demo` (every role) tells whether demo data is there: `{"demo": {"present": true, "items": 34}}`.
 
 Every record the demo adds is marked as demo data in the database, so removing it never depends on names or
-content. The invented people are names in the plan only: they are no users and cannot sign in.
+content. The invented people are names in the plan only: they have no email address, are no users and cannot sign in.
 
 ### Moving to another suite installation
 
@@ -509,7 +640,8 @@ and for viewers there is no button, and the calendar works as before.
   onboardings the person may add a task to there; the person picks one and presses **Send**. The task gets the
   activity's title, its description, the occurrence's date as the due date, and a link back to the occurrence in the
   calendar. When the activity's responsible person has the same name as exactly one user of the calendar, that
-  user's email address is given as the assignee; the people in the plan are only names, so otherwise there is none.
+  user's email address is given as the assignee; otherwise there is none. The email address of a person in the
+  plan is not used for this.
 - **What the calendar shows:** under the occurrence, "Sent as a task to Business Checklists: VAT return" with a link
   to the task (in a new tab), its status (open, done on a date, or cancelled), and when and by whom it was sent.
 - **Done there, done here:** when the task is done in the other app, the occurrence is marked done in the calendar,
@@ -536,7 +668,7 @@ link in the task opens the occurrence's activity in the calendar (`#/activity/<i
 
 ### Notifications and messages in the suite
 
-With `SUITE_URL` and single sign-on, the header has a **bell** next to the link back to the suite dashboard. It links
+With `SUITE_URL` and single sign-on, the header has a **bell**. It links
 to the dashboard's notification panel and shows the number of the person's unread notifications from all the apps
 of the suite (`99+` above 99); screen readers hear it as "Notifications, 3 unread". When the number grows while the
 page is open, a polite announcement says so. The suite administrators' **messages** (a service break, a new
@@ -558,8 +690,9 @@ too slow or answered something else), `GET /api/suite-bar` answers 204: no bell 
 to the suite stays as it is. The person is never asked to sign in for the bar. Both routes are rate limited per
 client address.
 
-The calendar has no notifications of its own for the suite's bell: the people responsible for activities are names
-in the plan, not users who sign in, so nothing in the plan is addressed to one person. `GET /api/suite/notifications`
+The calendar has no notifications of its own for the suite's bell: the people responsible for activities are
+people in the plan, not users who sign in, and their optional email address only tells whose activities are whose in
+Today. `GET /api/suite/notifications`
 answers 404, which the dashboard reads as "no notifications".
 
 ### API
@@ -573,6 +706,7 @@ access token instead of the cookie and need no such header.
 | `GET /api/config` | – | The mode, and in server mode the provider name, the suite address, whether the layer of other apps' deadlines is on and whether activities can be sent as tasks |
 | `GET /api/auth/status`, `POST /api/auth/logout` | – | The signed-in person; signing out |
 | `GET /auth/oidc/login?next=<path>`, `GET /auth/oidc/callback` | – | Single sign-on |
+| `POST /auth/oidc/backchannel-logout` with `logout_token` | the provider's signed logout token | Ends the sessions of that sign-in (OpenID Connect Back-Channel Logout) |
 | `GET /api/data` | viewer | The whole plan, with the version of every record |
 | `PUT /api/<kind>/<id>` with `{data, version}` | editor | Saves a category, person, activity or template; 409 with the current record when someone else changed it first |
 | `DELETE /api/<kind>/<id>` | editor | Deletes one |
@@ -622,8 +756,9 @@ calendar.example.com {
 }
 ```
 
-**GitHub Pages or any static host:** publish the contents of `dist/`. Static hosts that cannot set headers still
-work, without the extra protection of the Content-Security-Policy header.
+**GitHub Pages or any static host:** publish the contents of `dist/`. Static hosts that cannot set headers work too:
+from version 0.8.0 `index.html` carries the same Content-Security-Policy itself. Only `frame-ancestors`, which stops other
+sites from showing the app in a frame, needs the header.
 
 **Offline use on one computer:** run `npx vite preview` after `npm run build`, or any local static file server.
 Opening `index.html` directly from the file system does not work, because browsers do not load JavaScript modules
@@ -641,9 +776,13 @@ npm run typecheck    # TypeScript check of the server
 npm test             # Vitest: the web client's tests, then the server's
 npm run build        # static site in dist/
 npm run build:server # compiled server in server/dist
+npm run test:e2e     # builds, then tests local mode in Chromium (Playwright): the page connects nowhere
 npm start            # the server: serves dist/ on http://127.0.0.1:8080, in server mode when OIDC_ISSUER is set
 npm run licenses     # licence check of production dependencies
 ```
+
+The browser test needs Chromium once: `npx playwright install chromium`. With `E2E_CHANNEL=chrome` it uses an installed
+Chrome instead.
 
 To try server mode in development, build the client, then start the server with `OIDC_ISSUER`, `PUBLIC_URL` and
 `OIDC_CLIENT_SECRET` pointing at a provider of your own (for example a Keycloak in a container); `npm run
@@ -664,6 +803,7 @@ Project layout:
 | `src/suite-bar.js` | The suite bar in the browser: the bell and the administrators' messages |
 | `server/src` | Server (TypeScript, Fastify, `node:sqlite`): settings, single sign-on, sessions and the person's provider tokens, the data API, backups, the suite endpoints (summary, feed, agenda, demo data, export and import), the layer of other apps' deadlines and the suite bar. It validates every change with the backup import code of `src/io` and counts repeats with `src/domain` |
 | `server/test` | Server tests, with a stand-in OpenID Connect provider, stand-in suite apps and a stand-in dashboard |
+| `e2e` | Browser test of local mode: goes through the app and checks every request |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
 
 ## Security

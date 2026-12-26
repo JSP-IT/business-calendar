@@ -153,6 +153,10 @@ export const fi = {
   'settings.newCategory': 'Uusi kategoria',
   'settings.newCategoryColor': 'Uuden kategorian väri',
   'settings.newPerson': 'Uusi henkilö',
+  'settings.email': 'Sähköpostiosoite',
+  'settings.emailOf': 'Sähköpostiosoite: {name}',
+  'settings.emailHelp': 'Voit lisätä sähköpostiosoitteen, jotta henkilön tehtävät näkyvät hänen ominaan JSP-IT Business Suitessa. Osoitteeseen ei lähetetä sähköpostia.',
+  'settings.emailInvalid': 'Tämä ei ole sähköpostiosoite.',
   'settings.deleteCategory': 'Poista kategoria {name}',
   'settings.deleteCategoryTitle': 'Poistetaanko kategoria?',
   'settings.deleteCategoryText': 'Kategoriassa "{name}" on {count} tehtävää. Siirrä ne kategoriaan:',
@@ -210,6 +214,7 @@ export const fi = {
   'signIn.redirecting': 'Kirjaudutaan…',
   'signIn.signOut': 'Kirjaudu ulos',
   'suite.link': 'JSP-IT Business Suite',
+  'suite.short': 'Suite',
   'suite.back': 'Takaisin JSP-IT Business Suiteen',
   // The suite bar: the bell and the administrators' messages.
   'suiteBar.notifications': 'Ilmoitukset',

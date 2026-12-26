@@ -82,7 +82,8 @@ async function filled(): Promise<TestApp> {
     expect(res.statusCode, res.body).toBe(200);
   };
   await put('categories', 'quality', { name: 'Laatu', color: '#AA00CC' });
-  await put('persons', 'p2', { name: 'Mikko Laine' });
+  // Aino has no email address in the plan (as in every plan made before the field), Mikko has one.
+  await put('persons', 'p2', { name: 'Mikko Laine', email: 'mikko.laine@example.com' });
   await put('activities', 'vat', { ...PLAN.activities[0], description: 'Muista liitteet.\nJa kuitit.', done: { '2027-01-12': '2027-01-11T10:00:00.000Z', '2027-02-12': '2027-02-10T12:00:00.000Z' } }, 1);
   await put('activities', 'audit', {
     id: 'audit',
@@ -349,6 +350,7 @@ describe('suite import', () => {
       ['a missing category', { ...doc, data: { ...doc.data, activities: [{ ...vat, categoryId: 'nope' }, ...others] } }, 'document.data.activities[0].categoryId'],
       ['a missing person', { ...doc, data: { ...doc.data, activities: [{ ...vat, personId: 'nope' }, ...others] } }, 'document.data.activities[0].personId'],
       ['a duplicate id', { ...doc, data: { ...doc.data, persons: [...doc.data.persons, doc.data.persons[0]] } }, 'document.data.persons'],
+      ['a broken email address of a person', { ...doc, data: { ...doc.data, persons: [{ ...doc.data.persons[0], email: 'nobody' }, ...doc.data.persons.slice(1)] } }, 'document.data.persons[0].email'],
       ['a wrong type', { ...doc, data: { ...doc.data, templates: 'none' } }, 'document.data.templates'],
       ['an empty title', { ...doc, data: { ...doc.data, activities: [{ ...vat, title: ' ' }, ...others] } }, 'document.data.activities[0].title'],
       ['a duplicate email', { ...doc, users: [...doc.users, { ...doc.users[0], ref: 'x', email: doc.users[0]!.email.toUpperCase() }] }, 'document.users[4].email'],
