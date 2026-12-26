@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
 export default [
-  { ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', 'release/**', 'server/data/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', 'release/**', 'server/data/**', 'playwright-report/**', 'test-results/**'] },
   js.configs.recommended,
   ...vue.configs['flat/recommended'],
   {
@@ -30,7 +30,7 @@ export default [
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'vite.config.js', 'eslint.config.js', 'test/**/*.js'],
+    files: ['scripts/**/*.mjs', 'vite.config.js', 'eslint.config.js', 'playwright.config.js', 'test/**/*.js', 'e2e/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   // The server of server mode, in TypeScript.

@@ -22,6 +22,7 @@
     "test": "vitest run && npm run test --workspace server",
     "test:client": "vitest run",
     "test:server": "npm run test --workspace server",
+    "test:e2e": "npm run build && playwright test",
     "start": "npm run start --workspace server",
     "licenses": "node scripts/check-licenses.mjs"
   },
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
