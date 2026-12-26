@@ -30,6 +30,7 @@ if (config.oidc) {
   );
 } else {
   app.log.info('local mode: the plan is stored in each browser');
+  if (config.isolated) app.log.info({ ignored: config.ignoredSettings }, 'isolated mode: no outbound connections');
 }
 
 const shutdown = async (signal: string) => {

@@ -89,6 +89,11 @@ jobs:
             echo "::error::server mode started without PUBLIC_URL and a client secret"; exit 1
           fi
           grep -q 'PUBLIC_URL is required' err.txt
+          # Isolated mode has no single sign-on: it does not start as a server, and it points to local mode.
+          if docker run --rm -e ISOLATED_MODE=true -e OIDC_ISSUER=https://auth.example.test/realms/suite business-calendar:ci 2> err.txt; then
+            echo "::error::The server started with ISOLATED_MODE and OIDC_ISSUER"; exit 1
+          fi
+          grep -q 'Remove OIDC_ISSUER to use local mode' err.txt
       - name: Smoke test in server mode
         run: |
           docker run -d --name bcs -p 8081:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
