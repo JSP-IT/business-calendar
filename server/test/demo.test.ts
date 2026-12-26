@@ -131,7 +131,7 @@ describe('suite demo: adding', () => {
       'Quality management',
       'Business development',
     ]);
-    expect(plan.persons.map((p) => p.name)).toEqual(['Aino Virtanen', 'Test sub-admin', 'Aino Virtanen', 'Mikko Laine', 'Sanna Koski', 'Jari Niemi']);
+    expect(plan.persons.map((p) => p.name)).toEqual(['Aino Virtanen', 'Test sub-admin', 'Maija Virtanen', 'Juha Nieminen', 'Laura Hämäläinen', 'Timo Korhonen']);
     const caller = plan.persons.find((p) => p.name === 'Test sub-admin')!;
     const own = plan.activities.filter((a) => a.personId === caller.id);
     expect(own).toHaveLength(7);
@@ -232,9 +232,9 @@ describe('suite demo: adding', () => {
     expect(after.slice(0, users.length)).toEqual(users);
     expect(after.slice(users.length)).toEqual([{ id: expect.any(Number), email: 'admin@example.com', oidc_subject: 'sub-admin' }]);
     // Someone with the name of a demo person signs in: a user of their own, and the demo person stays demo data.
-    const { callback } = await signIn(t, provider, { ...person('sub-aino', 'aino.virtanen@demo.invalid', CLIENT_ID, 'editor'), name: 'Mikko Laine' });
+    const { callback } = await signIn(t, provider, { ...person('sub-juha', 'juha.nieminen@demo.invalid', CLIENT_ID, 'editor'), name: 'Juha Nieminen' });
     expect(callback.statusCode).toBe(303);
-    expect(t.db!.prepare("SELECT oidc_subject, name FROM users WHERE email = 'aino.virtanen@demo.invalid'").get()).toEqual({ oidc_subject: 'sub-aino', name: 'Mikko Laine' });
+    expect(t.db!.prepare("SELECT oidc_subject, name FROM users WHERE email = 'juha.nieminen@demo.invalid'").get()).toEqual({ oidc_subject: 'sub-juha', name: 'Juha Nieminen' });
     expect(demoRows(t)).toEqual({ activities: 24, categories: 5, persons: 5 });
   });
 });
@@ -245,10 +245,10 @@ describe('suite demo: removing', () => {
     const before = realRows(t);
     await addDemo(t);
     const plan = await data(t);
-    const aino = plan.persons.filter((p) => p.name === 'Aino Virtanen').map((p) => p.id)[1]!;
+    const maija = plan.persons.find((p) => p.name === 'Maija Virtanen')!.id;
     // An editor adds a real activity for a demo person in a demo category, and a template item in a demo category.
     const editor = await as(t, provider, 'editor');
-    const real = { ...PLAN.activities[0], id: 'real', title: 'Office lease', categoryId: 'hr', personId: aino, done: {} };
+    const real = { ...PLAN.activities[0], id: 'real', title: 'Office lease', categoryId: 'hr', personId: maija, done: {} };
     expect((await editor.put('/api/activities/real', { data: real, version: 0 })).statusCode).toBe(200);
     const template = { ...PLAN.templates[0], items: [...PLAN.templates[0]!.items, { ...PLAN.templates[0]!.items[0]!, categoryId: 'quality' }] };
     expect((await editor.put('/api/templates/own', { data: template, version: plan.versions.templates!.own })).statusCode).toBe(200);

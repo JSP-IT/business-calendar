@@ -2,7 +2,7 @@
 // "Esimerkki Oy" / "Example Ltd", with dates relative to today. Every record is saved through RecordStore.put, so it
 // is validated like any other change, and marked as demo data, so removing the demo touches nothing else.
 import { addDays, daysInMonth, parts, toIso } from '../../../src/domain/dates.js';
-import { DEFAULT_CATEGORIES, defaultCategory, newId, SAMPLE_PEOPLE } from '../../../src/domain/defaults.js';
+import { DEFAULT_CATEGORIES, defaultCategory, newId } from '../../../src/domain/defaults.js';
 import { occurrences } from '../../../src/domain/recurrence.js';
 import type { Lang } from '../auth/sso-messages.ts';
 import { transaction, type Db } from '../db/database.ts';
@@ -35,6 +35,9 @@ interface DemoActivity {
   done: Done;
 }
 
+/** The people of the suite's example company, in the order of `person`: the same names as in the other apps. */
+const PEOPLE = ['Maija Virtanen', 'Juha Nieminen', 'Laura Hämäläinen', 'Timo Korhonen'];
+
 /**
  * The activities, relative to today: some overdue, two due today (one of them done this morning), several in the
  * next week and month, some later, and done occurrences in the past. Titles follow the built-in annual plan.
@@ -55,7 +58,7 @@ const ACTIVITIES: DemoActivity[] = [
   { title: { fi: 'Strategiapäivä', en: 'Strategy day' }, category: 'development', person: 0, when: { day: 25 }, done: 'open' },
   { title: { fi: 'Varsinainen yhtiökokous', en: 'Annual general meeting' }, category: 'finance', person: 0, when: { yearly: [6, 30] }, deadline: true, done: 'history' },
   { title: { fi: 'Seuraavan vuoden vuosisuunnittelu', en: 'Planning for next year' }, category: 'development', person: 0, when: { yearly: [11, 2] }, done: 'history' },
-  // Aino Virtanen: financial administration.
+  // Maija Virtanen: financial administration.
   { title: { fi: 'Edellisen kuukauden kirjanpidon täsmäytys', en: 'Reconcile last month’s bookkeeping' }, category: 'finance', person: 1, when: { monthly: 4 }, done: 'history' },
   {
     title: { fi: 'Vakuutusten uusiminen', en: 'Insurance renewal' },
@@ -67,12 +70,12 @@ const ACTIVITIES: DemoActivity[] = [
     done: 'open',
   },
   { title: { fi: 'Tilinpäätös ja veroilmoitus', en: 'Annual accounts and tax return' }, category: 'finance', person: 1, when: { yearly: [4, 30] }, deadline: true, done: 'history' },
-  // Mikko Laine: marketing and sales.
+  // Juha Nieminen: marketing and sales.
   { title: { fi: 'Uutiskirje asiakkaille', en: 'Customer newsletter' }, category: 'marketing', person: 2, when: { monthly: 3 }, done: 'history' },
   { title: { fi: 'Hinnasto päivitetty seuraavalle vuodelle', en: 'Price list updated for next year' }, category: 'sales', person: 2, when: { day: 14 }, deadline: true, done: 'open' },
   { title: { fi: 'Asiakastyytyväisyyskysely', en: 'Customer satisfaction survey' }, category: 'sales', person: 2, when: { day: -20 }, done: { daysLater: 2 } },
   { title: { fi: 'Verkkosivujen ja hakukoneoptimoinnin katsaus', en: 'Website and search review' }, category: 'marketing', person: 2, when: { day: 45 }, done: 'open' },
-  // Sanna Koski: human resources and quality.
+  // Laura Hämäläinen: human resources and quality.
   { title: { fi: 'Palkanmaksu', en: 'Payroll' }, category: 'hr', person: 3, when: { monthly: 6 }, done: 'history' },
   {
     title: { fi: 'Uuden työntekijän perehdytys', en: 'Induction for a new employee' },
@@ -85,7 +88,7 @@ const ACTIVITIES: DemoActivity[] = [
   { title: { fi: 'Kehityskeskustelut', en: 'Performance and development reviews' }, category: 'hr', person: 3, when: { day: 20 }, done: 'open' },
   { title: { fi: 'Sisäinen auditointi', en: 'Internal audit' }, category: 'quality', person: 3, when: { yearly: [5, 12] }, done: 'history' },
   { title: { fi: 'Pikkujoulut', en: 'Christmas party' }, category: 'hr', person: 3, when: { yearly: [12, 11] }, done: 'history' },
-  // Jari Niemi: maintenance.
+  // Timo Korhonen: maintenance.
   { title: { fi: 'Paloturvallisuus- ja ensiaputarkastus', en: 'Fire safety and first aid check' }, category: 'maintenance', person: 4, when: { day: -10 }, done: 'open' },
   { title: { fi: 'Varmuuskopioiden palautustesti', en: 'Backup restore test' }, category: 'maintenance', person: 4, when: { monthly: 5 }, done: 'history' },
   { title: { fi: 'Ohjelmistolisenssien uusiminen', en: 'Software licence renewals' }, category: 'maintenance', person: 4, when: { day: 9 }, deadline: true, done: 'open' },
@@ -186,7 +189,7 @@ export function addDemo(db: Db, records: RecordStore, lang: Lang, day: DemoDay, 
       put('persons', { id: callerId, name: callerName });
     }
     const people: (string | null)[] = [callerId];
-    for (const name of SAMPLE_PEOPLE) {
+    for (const name of PEOPLE) {
       const id = newId();
       put('persons', { id, name });
       people.push(id);
