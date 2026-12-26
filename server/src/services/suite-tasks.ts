@@ -1,4 +1,4 @@
-// Occurrences of activities as tasks in other JSP-IT Business Suite apps (SUITE_TASK_URLS), such as Business
+// Occurrences of activities as tasks in other Business Suite apps (SUITE_TASK_URLS), such as Business
 // Checklists and Employee Onboarding (integration contract, "Task endpoints"): where a task can go
 // (GET /api/suite/tasks/targets), sending one (POST /api/suite/tasks) and how the tasks are doing
 // (GET /api/suite/tasks?ids=). This server calls the apps with the signed-in person's own access token.
@@ -226,7 +226,7 @@ export class SuiteTasks {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {
-      log?.warn({ url, reason: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'network' }, 'JSP-IT Business Suite app not reachable');
+      log?.warn({ url, reason: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'network' }, 'Business Suite app not reachable');
       return { state: 'unavailable', status: 0 };
     }
     const status = res.status;
@@ -238,13 +238,13 @@ export class SuiteTasks {
     if (status === 403) return drain({ state: 'forbidden', status });
     if (status === 404 || status === 405) return drain({ state: 'unsupported', status });
     if (status !== 200 && status !== 201) {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app answered with an error');
+      log?.warn({ url, status }, 'Business Suite app answered with an error');
       return drain({ state: 'unavailable', status });
     }
     try {
       return { state: 'ok', status, body: await readJson(res) };
     } catch {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app sent an answer that is not JSON');
+      log?.warn({ url, status }, 'Business Suite app sent an answer that is not JSON');
       return { state: 'unavailable', status };
     }
   }
@@ -259,7 +259,7 @@ export class SuiteTasks {
         if (res.state !== 'ok') return { ...fallback, state: res.state };
         const parsed = parseTargets(res.body, lang);
         if (!parsed) {
-          log?.warn({ url: base }, 'JSP-IT Business Suite app sent targets of the wrong shape');
+          log?.warn({ url: base }, 'Business Suite app sent targets of the wrong shape');
           return { ...fallback, state: 'unavailable' };
         }
         // The first URL that answers as an app is that app; another URL that claims to be it, or the calendar itself,
@@ -321,7 +321,7 @@ export class SuiteTasks {
     if (res.state !== 'ok') return { state: res.state };
     const task = parseTask(res.body, app);
     if (!task) {
-      log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task answer of the wrong shape');
+      log?.warn({ url: base }, 'Business Suite app sent a task answer of the wrong shape');
       return { state: 'unavailable' };
     }
     // Saved with the English name; people are shown the name in their own language.
@@ -413,7 +413,7 @@ export class SuiteTasks {
           if (res.state !== 'ok') continue;
           const tasks = parseTaskStatuses(res.body, app);
           if (!tasks) {
-            log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task status answer of the wrong shape');
+            log?.warn({ url: base }, 'Business Suite app sent a task status answer of the wrong shape');
             continue;
           }
           for (const r of batch) {

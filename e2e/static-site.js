@@ -1,4 +1,4 @@
-// The same file as in the other browser apps of JSP-IT Business Suite (there in TypeScript).
+// The same file as in the other browser apps of Business Suite (there in TypeScript).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, sep } from 'node:path';

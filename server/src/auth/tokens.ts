@@ -1,5 +1,5 @@
 // The signed-in person's own tokens from the single sign-on provider, kept with their server-side session so that
-// the calendar can call other apps of JSP-IT Business Suite on their behalf (the layer of other apps' deadlines).
+// the calendar can call other apps of Business Suite on their behalf (the layer of other apps' deadlines).
 //
 // - The access token, the refresh token and the access token's expiry are stored in the session's row, sealed with
 //   AES-256-GCM under a key derived from the client secret, so a copy of the database alone reveals no usable token.

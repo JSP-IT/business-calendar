@@ -1,4 +1,4 @@
-// Single sign-on and the JSP-IT Business Suite endpoints: summary, feed, agenda, demo data, and the export and import
+// Single sign-on and the Business Suite endpoints: summary, feed, agenda, demo data, and the export and import
 // that move the plan to another installation (integration contract version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -38,7 +38,7 @@ function sameString(a: string, b: string): boolean {
 }
 
 /**
- * Signing out of JSP-IT Business Suite, or of any app of it, ends this app's sessions too: the provider (Keycloak) posts
+ * Signing out of Business Suite, or of any app of it, ends this app's sessions too: the provider (Keycloak) posts
  * a signed logout token here, usually at the app's internal address (OpenID Connect Back-Channel Logout 1.0). The
  * signature is the authorization, so there are no cookies and no CSRF header. No rate limit either: the provider is one
  * address for everyone, and refusing it would leave people signed in.
@@ -149,7 +149,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
   });
 
   /**
-   * The person behind a JSP-IT Business Suite request, from the provider's bearer access token: linked like at sign-in,
+   * The person behind a Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
   const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Lang; userId: number; email: string; role: Role } | null> => {
@@ -191,14 +191,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     return person;
   };
 
-  /** Numbers for the JSP-IT Business Suite dashboard, for a bearer access token of the provider. */
+  /** Numbers for the Business Suite dashboard, for a bearer access token of the provider. */
   app.get('/api/suite/summary', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     return { contract: 1, app: APP_ID, items: suiteSummaryItems(ctx.records.plan(), ctx.today(), person.lang, publicUrl) };
   });
 
-  /** The day for the JSP-IT Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
+  /** The day for the Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
   app.get('/api/suite/feed', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
@@ -209,7 +209,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
   });
 
   /**
-   * Every day from `from` to `to` (at most 92 days) for JSP-IT Business Suite: the same agenda items as the feed, with
+   * Every day from `from` to `to` (at most 92 days) for Business Suite: the same agenda items as the feed, with
    * the same ids for the same activity on the same day, so clients can merge them. The dashboard's `scope=all` changes
    * nothing: every role sees the whole plan.
    */
@@ -221,7 +221,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range, ctx.now(), person.email) };
   });
 
-  // Demo data for JSP-IT Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
+  // Demo data for Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
   // the admin role. A body the suite may send with POST or DELETE is not used.
   await app.register(async (scope) => {
     scope.removeContentTypeParser('application/json');
@@ -258,7 +258,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
     });
   });
 
-  // Moving to another JSP-IT Business Suite installation: the whole own plan out, and into an empty calendar. Admins
+  // Moving to another Business Suite installation: the whole own plan out, and into an empty calendar. Admins
   // only. The person is checked before the (possibly large) body of an import is read.
   const admins = new WeakMap<FastifyRequest, { userId: number }>();
   const adminFirst = async (req: FastifyRequest, reply: FastifyReply) => {

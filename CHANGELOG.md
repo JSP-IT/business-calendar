@@ -6,35 +6,37 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
 
-- Signing out of JSP-IT Business Suite, or of any app of it, now ends the session in this app too, so that nobody stays
+- Signing out of Business Suite, or of any app of it, now ends the session in this app too, so that nobody stays
   signed in on a shared computer. The single sign-on provider has to be set up to tell the app; see the README.
 - `ISOLATED_MODE=true` for the container and the Node.js server: they make no connections to other servers. The app works
   in local mode as before, and if single sign-on (`OIDC_ISSUER`) is set as well, the server does not start and tells
   why, so that nobody opens connections by mistake.
 - People in the plan can have an email address (optional, in the settings). With it, the activities a person is
-  responsible for are their own in JSP-IT Business Suite, so the dashboard's Today shows them with **Only my tasks**. No
+  responsible for are their own in Business Suite, so the dashboard's Today shows them with **Only my tasks**. No
   email is sent, and the address stays in the plan, its backups and the suite's export package. Older backups work as
   before. The suite's example data has the address of the person who adds it.
 
 ### Fixed
 
-- The app follows the language chosen in JSP-IT Business Suite: it opens in that language and stays in it. Changing the
+- The app follows the language chosen in Business Suite: it opens in that language and stays in it. Changing the
   language in the app's settings changes it in the whole suite.
 - The pages, the templates among them, no longer scroll sideways on narrow phones, and the header fits at every width.
-- The dashboard's Today in JSP-IT Business Suite now lists every overdue activity that the card's number counts (up to 84
+- The dashboard's Today in Business Suite now lists every overdue activity that the card's number counts (up to 84
   days back). Before, an overdue activity was listed only if it was marked as a deadline. Activities that are due today
   and not done are highlighted in the same way.
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and
+- The link back to Business Suite is now always the first item of the header, as in the suite's other apps, and
   always says **Business Suite**. On narrow screens it is on a thin row of its own above the app's name. The app's
   other texts call the suite Business Suite too, in both languages.
-- In Finnish, the calendar and the other apps of JSP-IT Business Suite are called by their Finnish names everywhere, as
+- In Finnish, the calendar and the other apps of Business Suite are called by their Finnish names everywhere, as
   here *Vuosikello*, also in the other apps' deadlines and in sent tasks. Earlier the names were partly in English.
-- In the calendar, JSP-StaffManager is now called Staff Manager and JSP-Timesheet is called Timesheet.
+- In the calendar, the names of Staff Manager and Timesheet no longer have *JSP-* in front of them.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
   protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
   and checks that nothing is sent anywhere.
@@ -239,7 +241,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/JSP-IT/business-calendar/compare/v0.7.5...v0.8.0
 [0.7.5]: https://github.com/JSP-IT/business-calendar/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/JSP-IT/business-calendar/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/JSP-IT/business-calendar/compare/v0.7.2...v0.7.3

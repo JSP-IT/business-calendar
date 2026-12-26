@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/business-calendar)](https://github.com/JSP-IT/business-calendar/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Business Calendar also works on its own, as described below.
+> **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Business Calendar also works on its own, as described below.
 
 Plan the business year on an **annual planning wheel**. Business Calendar helps a small business keep track of the
 things that come round every month and every year: tax and payroll deadlines, financial statements, campaigns,
@@ -68,7 +68,7 @@ organisation can also share one plan on its own server with single sign-on. See
 - **Finnish and English** user interface, **light and dark themes** (or the device setting), desktop and phone
   layouts, keyboard-operable and labelled for screen readers.
 - **Optional server mode:** one shared plan for the whole organisation, single sign-on, viewer, editor and
-  administrator roles, the day's activities and numbers on the JSP-IT Business Suite dashboard, an agenda of any range
+  administrator roles, the day's activities and numbers on the Business Suite dashboard, an agenda of any range
   of days for the suite, removable demo data, the **other apps' deadlines** of the suite as a read-only layer
   on the calendar, **sending an activity as a task** to Business Checklists or Employee Onboarding with its status
   shown back, and the suite's export and import for moving the plan to another installation.
@@ -103,7 +103,7 @@ or, from a clone of this repository, `docker compose up -d --build`.
 Open http://localhost:8080 (set `PORT=9000` to use another port). Without configuration the container runs in
 local mode and stores nothing: every user's plan stays in their own browser.
 
-**From a release:** download `business-calendar-v0.7.5.zip` from the
+**From a release:** download `business-calendar-v0.8.0.zip` from the
 [releases](https://github.com/JSP-IT/business-calendar/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -138,7 +138,7 @@ and completed activities.
 **Deleting a category** moves its activities and template items to another category you choose. **Deleting a
 person** keeps their activities without a responsible person.
 
-**An email address for a person** (optional, **Settings → People**) tells which activities are whose in JSP-IT Business
+**An email address for a person** (optional, **Settings → People**) tells which activities are whose in Business
 Suite: with **Only my tasks** (in Finnish *Vain omat tehtäväni*), the dashboard's Today shows the activities whose
 responsible person has the address you sign in with. The calendar never sends email. The address is kept with the plan,
 so everyone who can open the plan sees it, and it is in the backups and in the suite's export package. The calendar
@@ -161,7 +161,7 @@ where the plan stays in your own browser; the server that serves the page only g
 | Offline | Partially supported | A page that is already open goes on working and saving in local mode. Opening or reloading the page needs the web server: there is no offline start, by design. |
 | Isolated | Partially supported **from version 0.8.0** | Local mode makes no outbound connections, and `ISOLATED_MODE=true` makes sure that a container stays that way. The shared server mode needs single sign-on, so it cannot be isolated. |
 | Headless | Not supported | The plan is made on the screen, and the results already come out as PDF, iCalendar and JSON files, so a command-line tool would save no step. |
-| Suite-integrated | Supported | Optional, in server mode as a part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
+| Suite-integrated | Supported | Optional, in server mode as a part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
 
 | | Local mode | Server mode |
 |---|---|---|
@@ -223,9 +223,9 @@ application.
 | [Employee Onboarding](https://github.com/JSP-IT/employee-onboarding) | [An activity as a task](#sending-activities-as-tasks) of an onboarding | The same as above | `SUITE_TASK_URLS`; editor or administrator here, and the right to that onboarding there |
 | Business Checklists, Meeting Minutes, Office Booking, Contract Reminder, Document Expiry Tracker, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner and Staff Manager | [Their deadlines and events on the calendar](#other-apps-deadlines) | **In:** title, time, status and a link. Shown only, never saved in the plan | `SUITE_AGENDA_URLS`, and a role in the other app |
 | [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Coming activities as topics of a meeting | **Out:** the activities of the chosen days | `SUITE_AGENDA_URLS` in Meeting Minutes, nothing here |
-| [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Numbers and the day's activities](#jsp-it-business-suite-dashboard) | **Out:** the numbers of activities, and the activities by day | Single sign-on of the suite |
-| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications, the messages and the person's language. **Out:** that a message was dismissed, and the language the person chose here | `SUITE_URL` |
-| JSP-IT Business Suite dashboard | Example data, and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
+| [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Numbers and the day's activities](#business-suite-dashboard) | **Out:** the numbers of activities, and the activities by day | Single sign-on of the suite |
+| Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications, the messages and the person's language. **Out:** that a message was dismissed, and the language the person chose here | `SUITE_URL` |
+| Business Suite dashboard | Example data, and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
 | Any program | Files | **Out:** iCalendar, PDF and JSON backup. **In:** JSON backup | None; works also in local mode |
 
 - **A task to Business Checklists:** the VAT return of 12 June is in the plan. The editor opens it, chooses **Send as a
@@ -312,7 +312,7 @@ The people in the sample data are invented.
 
 In server mode the container is the application's own server: it keeps **one shared plan for the organisation** in
 a SQLite database, signs people in with **single sign-on** and checks every change against the person's **role**.
-It is meant for [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
+It is meant for [Business Suite](https://github.com/JSP-IT/jsp-business-suite), which sets up Keycloak, the
 host names and the settings below for you, but works with any OpenID Connect provider that can put client roles
 in its tokens.
 
@@ -330,7 +330,7 @@ answers 404, which also means local mode).
   server and shared by everyone. Changes are saved a moment after they are made, as in local mode, and the
   header shows when they are saved. Coming back to the tab shows what others have changed meanwhile.
 - **Personal settings:** the language, the theme and the number of upcoming days are each person's own and stay in
-  their browser. With `SUITE_URL`, the language is the one the person has chosen in JSP-IT Business Suite, and a
+  their browser. With `SUITE_URL`, the language is the one the person has chosen in Business Suite, and a
   choice in the calendar's settings changes it in the whole suite.
 - **Conflicts:** when two people change the same activity at the same time, the second save is refused and that
   person sees "Someone else changed this; showing the latest version." with the other person's change.
@@ -431,7 +431,7 @@ plan fills it with the seven example categories, as in local mode.
 | `OIDC_CLIENT_ID` | `business-calendar` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret, or `OIDC_CLIENT_SECRET_FILE`: a file that holds it. |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the suite bar (the bell and the administrators' messages). |
+| `SUITE_URL` | – | Address of the Business Suite dashboard, linked from the header. With single sign-on it also turns on the suite bar (the bell and the administrators' messages). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address as the calendar's server reaches it, for the suite bar (the suite's compose sets `http://portal:8080`). `http://` or `https://`; an invalid address stops the start with a message. |
 | `SUITE_AGENDA_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps whose deadlines the calendar shows, as the calendar's server reaches them. Empty or unset hides the layer; it is off without single sign-on. An invalid address stops the start with a message. See [Other apps' deadlines](#other-apps-deadlines). |
 | `SUITE_TASK_URLS` | – | Comma-separated base addresses (`http://` or `https://`) of the other suite apps an editor can send an activity to as a task, as the calendar's server reaches them. Empty or unset hides the "Send as a task" button; it is off without single sign-on. An invalid address stops the start with a message. See [Sending activities as tasks](#sending-activities-as-tasks). |
@@ -456,7 +456,7 @@ plan fills it with the seven example categories, as in local mode.
   (`suiteTasks`), and importing it restores them; a backup without them clears them. Local mode keeps no such links.
 - Back up the `/data` volume as well, for example by copying the database file while the container is stopped.
 
-### JSP-IT Business Suite dashboard
+### Business Suite dashboard
 
 The suite's dashboard asks the application, with the signed-in person's access token, for:
 
@@ -500,7 +500,7 @@ content. The invented people are names in the plan only: they have no email addr
 
 ### Moving to another suite installation
 
-JSP-IT Business Suite moves all its apps' data from one installation to another (for example from a hosted suite to
+Business Suite moves all its apps' data from one installation to another (for example from a hosted suite to
 the organisation's own server) with one export and one import, which the suite's dashboard runs for every app. The
 calendar takes part with the shared plan and its users; see the
 [suite's README](https://github.com/JSP-IT/jsp-business-suite#readme). In local mode there is nothing on the server
@@ -534,7 +534,7 @@ settings, and every record also names the users who created and last changed it:
   "app": "business-calendar",
   "format": "business-calendar-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.7.5",
+  "appVersion": "0.8.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [{ "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": {} }],
   "data": {
@@ -563,7 +563,7 @@ settings, and every record also names the users who created and last changed it:
 
 ### Other apps' deadlines
 
-With `SUITE_AGENDA_URLS`, the calendar shows what is due in the other apps of JSP-IT Business Suite (checklists,
+With `SUITE_AGENDA_URLS`, the calendar shows what is due in the other apps of Business Suite (checklists,
 meetings, bookings, contract and document deadlines, onboarding tasks and the like) as a layer on top of the plan.
 The suite sets the addresses of all its apps that have a server; the calendar leaves out an address that points to
 itself.

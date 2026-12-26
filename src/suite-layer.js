@@ -1,5 +1,5 @@
 // The layer of other apps' deadlines (server mode with SUITE_AGENDA_URLS): read-only items from the other apps of
-// JSP-IT Business Suite, shown on top of the plan. The server asks the apps with the person's own sign-in; the
+// Business Suite, shown on top of the plan. The server asks the apps with the person's own sign-in; the
 // browser only asks its own server (GET /api/suite-layer) for the range that is visible.
 //
 // The items are never part of the plan: they are not saved, edited, backed up or exported. The layer loads after the

@@ -15,7 +15,7 @@ export const session = reactive({
   user: null,
   /** Name of the single sign-on service on the sign-in button, or null. */
   providerName: null,
-  /** Address of the JSP-IT Business Suite dashboard, or null. */
+  /** Address of the Business Suite dashboard, or null. */
   suiteUrl: null,
   /** Whether the server shows the other apps' deadlines as a layer (server mode with SUITE_AGENDA_URLS). */
   suiteLayer: false,

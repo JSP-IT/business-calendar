@@ -32,7 +32,7 @@ export interface Config {
   publicUrl: string | null;
   /** Single sign-on (OpenID Connect); null in local mode. */
   oidc: OidcConfig | null;
-  /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
+  /** Address of the Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
   /**
    * Address of the dashboard for calls from this server (the suite bar: the bell's count of unread notifications and
@@ -197,7 +197,7 @@ function isolation(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'isol
 }
 
 /**
- * Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). Server mode has no password
+ * Single sign-on settings of the Business Suite integration contract (version 1). Server mode has no password
  * sign-in at all, so it cannot start without a complete single sign-on configuration.
  */
 function loadSso(env: NodeJS.ProcessEnv): Omit<Config, 'host' | 'port' | 'databasePath' | 'clientDir' | 'cookieSecure' | 'sessionIdleMinutes' | 'sessionMaxHours' | 'trustProxy' | 'logLevel'> {

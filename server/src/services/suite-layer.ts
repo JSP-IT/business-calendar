@@ -1,4 +1,4 @@
-// The layer of other apps' deadlines: the calendar asks the agenda of the other JSP-IT Business Suite apps
+// The layer of other apps' deadlines: the calendar asks the agenda of the other Business Suite apps
 // (`GET /api/suite/agenda`, integration contract version 1) from its server, with the signed-in person's own access
 // token, and gives the web client the merged items. Nothing of it is stored: the items are never part of the plan,
 // its backups or its exports.

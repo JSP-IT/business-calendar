@@ -156,7 +156,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     app.addHook('onRequest', async (req: FastifyRequest) => {
       if (!req.url.startsWith('/api/')) return;
       const method = req.method.toUpperCase();
-      // The JSP-IT Business Suite endpoints take only a bearer token, never the session cookie, so other sites cannot
+      // The Business Suite endpoints take only a bearer token, never the session cookie, so other sites cannot
       // make a browser call them with someone's rights: they need no CSRF header.
       const bearerOnly = req.url.startsWith('/api/suite/');
       if (!bearerOnly && !['GET', 'HEAD', 'OPTIONS'].includes(method) && req.headers[CSRF_HEADER] !== CSRF_VALUE) {

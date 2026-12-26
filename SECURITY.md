@@ -34,7 +34,7 @@ exposes the person's provider tokens or sends them anywhere else than the config
   record. For each person the server keeps the provider's subject, name, email address and role, and their
   sessions. Personal settings (language, theme, upcoming days) stay in the browser. Nothing is sent to any other
   service than the organisation's own single sign-on provider, with `SUITE_AGENDA_URLS` and `SUITE_TASK_URLS` the
-  other apps of JSP-IT Business Suite listed there, and with `SUITE_URL` the suite's dashboard (`SUITE_INTERNAL_URL`,
+  other apps of Business Suite listed there, and with `SUITE_URL` the suite's dashboard (`SUITE_INTERNAL_URL`,
   for the suite bar). For an occurrence sent as a task, the server keeps the other app's name, the task's id, title,
   address and status, and who sent it and when.
 - **Isolated mode (from version 0.8.0):** with `ISOLATED_MODE=true` the server makes no outbound connections. It serves

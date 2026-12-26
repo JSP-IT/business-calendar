@@ -1,5 +1,5 @@
 // "Send as a task" (server mode with SUITE_TASK_URLS): an occurrence of an activity as a task in another app of
-// JSP-IT Business Suite, such as a one-off checklist in Business Checklists or a task in an onboarding in Employee
+// Business Suite, such as a one-off checklist in Business Checklists or a task in an onboarding in Employee
 // Onboarding. The browser only asks its own server; the server calls the other apps with the person's own sign-in and
 // records the link, which the plan's data brings back with the task's status (`suiteTasks`).
 //
