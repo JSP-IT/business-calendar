@@ -196,7 +196,7 @@ describe('suite demo: adding', () => {
     const activity = feed.items.filter((i) => i.kind === 'activity');
     expect(agenda.map((i) => [i.title, i.tone])).toEqual([
       ['Deadline: VAT return and payment', 'warning'],
-      ['Activity: Induction for a new employee', 'neutral'],
+      ['Activity: Induction for a new employee', 'warning'],
       ['Activity: Key account meeting', 'good'],
     ]);
     expect(agenda.filter((i) => i.detail?.includes('Test sub-admin'))).toHaveLength(2);

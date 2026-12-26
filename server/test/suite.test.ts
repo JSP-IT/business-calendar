@@ -34,7 +34,7 @@ const activities = [
 const plan = { ...PLAN, categories, activities, templates: [] };
 
 type Summary = { contract: number; app: string; items: { id: string; label: string; value: number; tone: string; url: string }[] };
-type Item = { id: string; kind: string; time: string; allDay: boolean; end?: string; title: string; detail?: string; tone: string; url: string };
+type Item = { id: string; kind: string; time: string; allDay: boolean; end?: string; title: string; detail?: string; tone: string; url: string; mine: boolean };
 type Feed = { contract: number; app: string; date: string; items: Item[] };
 type Agenda = { contract: number; app: string; from: string; to: string; items: Item[] };
 
@@ -162,6 +162,7 @@ describe('suite feed', () => {
         detail: 'Financial administration',
         tone: 'warning',
         url: `${PUBLIC_URL}/#/`,
+        mine: false,
       },
       {
         id: `activity:breakfast:${TODAY}`,
@@ -172,6 +173,7 @@ describe('suite feed', () => {
         detail: 'Sales · done',
         tone: 'good',
         url: `${PUBLIC_URL}/#/`,
+        mine: false,
       },
       {
         id: 'done:review:2027-05-01',
@@ -182,6 +184,7 @@ describe('suite feed', () => {
         detail: 'Quality · Aino Virtanen · planned for 1 May 2027',
         tone: 'good',
         url: `${PUBLIC_URL}/#/`,
+        mine: false,
       },
       {
         id: `done:breakfast:${TODAY}`,
@@ -192,6 +195,7 @@ describe('suite feed', () => {
         detail: 'Sales',
         tone: 'good',
         url: `${PUBLIC_URL}/#/`,
+        mine: false,
       },
     ]);
   });
@@ -298,6 +302,7 @@ describe('suite agenda', () => {
           detail: 'Sales · done',
           tone: 'good',
           url: `${PUBLIC_URL}/#/`,
+          mine: false,
         },
         {
           id: `activity:rent:${TODAY}`,
@@ -308,6 +313,7 @@ describe('suite agenda', () => {
           detail: 'Financial administration',
           tone: 'warning',
           url: `${PUBLIC_URL}/#/`,
+          mine: false,
         },
         {
           id: 'activity:soon:2027-06-18',
@@ -318,6 +324,7 @@ describe('suite agenda', () => {
           detail: 'Sales',
           tone: 'neutral',
           url: `${PUBLIC_URL}/#/`,
+          mine: false,
         },
       ],
     });
@@ -328,7 +335,7 @@ describe('suite agenda', () => {
     expect(body.items.map((i) => [i.id, i.time, i.title, i.tone])).toEqual([
       ['activity:vat:2027-01-12', '2027-01-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'good'],
       ['activity:vat:2027-02-12', '2027-02-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'good'],
-      ['activity:vat:2027-03-12', '2027-03-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'warning'],
+      ['activity:vat:2027-03-12', '2027-03-12T00:00:00-05:00', 'Määräpäivä: VAT return', 'danger'],
     ]);
     // Without a time zone: the app's own.
     expect((await agenda('?from=2027-06-15&to=2027-06-15')).items[0]!.time).toBe('2027-06-15T00:00:00+03:00');
@@ -361,5 +368,99 @@ describe('suite agenda', () => {
       expect(i.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
       expect(i.kind).toBe('agenda');
     }
+  });
+});
+
+// Today on the dashboard: its lists must show what the calendar and the card's numbers count.
+describe('the same logic as in the calendar', () => {
+  const ROLES = ['viewer', 'editor', 'admin'] as const;
+  const tokenOf = (role: string) => provider.sign(person(`sub-${role}`, `${role}@example.com`, CLIENT_ID, role));
+  const numbers = async (t: TestApp, token: string) => {
+    const items = ((await call(t, '/api/suite/summary', token)).json() as Summary).items;
+    return Object.fromEntries(items.map((i) => [i.id, i.value])) as Record<string, number>;
+  };
+  const agenda = async (t: TestApp, token: string, from: string, to: string, scope = '&scope=all') => {
+    const res = await call(t, `/api/suite/agenda?from=${from}&to=${to}&tz=Europe/Helsinki${scope}`, token, 'en');
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json() as Agenda).items;
+  };
+  const before = (items: Item[], date: string) => items.filter((i) => i.time.slice(0, 10) < date);
+  const on = (items: Item[], date: string) => items.filter((i) => i.time.slice(0, 10) === date);
+  const open = (items: Item[]) => items.filter((i) => i.tone !== 'good');
+
+  it.each(ROLES)('gives a %s as many overdue and due items as the numbers say, the whole year back', async (role) => {
+    const t = await withPlan();
+    const token = await tokenOf(role);
+    const { overdue, due_today, due_next_7_days } = await numbers(t, token);
+    expect({ overdue, due_today }).toEqual({ overdue: 5, due_today: 1 });
+    // Today asks for at most 92 days; the older ones are found in the earlier ranges.
+    const year = (await Promise.all([['2026-06-15', '2026-09-14'], ['2026-09-15', '2026-12-15'], ['2026-12-16', '2027-03-15'], ['2027-03-16', TODAY]].map(([from, to]) => agenda(t, token, from!, to!)))).flat();
+    expect(before(year, TODAY).filter((i) => i.tone === 'danger')).toHaveLength(overdue!);
+    // An open item is never shown as if it were over.
+    expect(open(before(year, TODAY)).every((i) => i.tone === 'danger')).toBe(true);
+    expect(open(on(year, TODAY)).map((i) => [i.id, i.tone])).toEqual([[`activity:rent:${TODAY}`, 'warning']]);
+    expect(open(on(year, TODAY))).toHaveLength(due_today!);
+    expect(open(await agenda(t, token, '2027-06-16', '2027-06-22'))).toHaveLength(due_next_7_days!);
+    // The feed of today has the same items.
+    const feed = ((await call(t, `/api/suite/feed?date=${TODAY}&tz=Europe/Helsinki`, token, 'en')).json() as Feed).items;
+    expect(feed.filter((i) => i.kind === 'agenda').map((i) => i.id).sort()).toEqual(on(year, TODAY).map((i) => i.id).sort());
+  });
+
+  it.each(ROLES)('does so for a %s with the suite’s example data, in the range Today asks', async (role) => {
+    const t = await makeApp(provider, new Date(`${TODAY}T09:00:00`));
+    const res = await t.app.inject({ method: 'POST', url: '/api/suite/demo?tz=Europe/Helsinki', headers: { authorization: `Bearer ${await tokenOf('admin')}` } });
+    expect(res.statusCode, res.body).toBe(200);
+    const token = await tokenOf(role);
+    const { overdue, due_today } = await numbers(t, token);
+    const items = await agenda(t, token, '2027-03-23', '2027-06-22');
+    // One of the two is a deadline and the other is not: both are late.
+    expect(before(items, TODAY).filter((i) => i.tone === 'danger').map((i) => i.title)).toEqual(['Activity: Fire safety and first aid check', 'Deadline: Insurance renewal']);
+    expect(overdue).toBe(2);
+    expect(open(on(items, TODAY))).toHaveLength(due_today!);
+  });
+
+  it.each([true, false])('keeps an open activity on its day until it is done (deadline: %s)', async (deadline) => {
+    const late = { ...base, id: 'late', title: 'Order filters', categoryId: 'sales', date: '2027-06-10', deadline };
+    const t = await withPlan({ ...PLAN, activities: [late], templates: [] });
+    const token = await tokenOf('viewer');
+    const tone = async () => (await agenda(t, token, '2027-06-01', '2027-06-30')).map((i) => i.tone);
+    t.clock.now = new Date('2027-06-09T09:00:00');
+    expect(await tone()).toEqual([deadline ? 'warning' : 'neutral']);
+    t.clock.now = new Date('2027-06-10T23:30:00');
+    expect(await tone()).toEqual(['warning']);
+    t.clock.now = new Date('2027-06-11T00:30:00');
+    expect(await tone()).toEqual(['danger']);
+    expect((await numbers(t, token)).overdue).toBe(1);
+
+    const editor = await as(t, provider, 'editor');
+    const res = await editor.put('/api/activities/late', { data: { ...late, done: { '2027-06-10': '2027-06-11T06:00:00.000Z' } }, version: 1 });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await tone()).toEqual(['good']);
+    expect((await numbers(t, token)).overdue).toBe(0);
+  });
+
+  it('decides what is late in the time zone asked for', async () => {
+    const t = await withPlan({ ...PLAN, activities: [{ ...base, id: 'a', title: 'A', categoryId: 'sales', date: '2027-06-14' }], templates: [] });
+    t.clock.now = new Date('2027-06-15T03:00:00Z');
+    const token = await tokenOf('viewer');
+    const tone = async (tz: string) => ((await call(t, `/api/suite/agenda?from=2027-06-14&to=2027-06-14&tz=${tz}`, token)).json() as Agenda).items[0]!.tone;
+    expect(await tone('Europe/Helsinki')).toBe('danger');
+    expect(await tone('America/New_York')).toBe('warning');
+  });
+
+  it.each(ROLES)('gives a %s the same with and without the scope, as everyone sees the whole plan', async (role) => {
+    const t = await withPlan();
+    const token = await tokenOf(role);
+    const all = await agenda(t, token, '2027-05-01', '2027-06-30');
+    expect(all).toHaveLength(9);
+    for (const scope of ['', '&scope=', '&scope=team', '&scope=all&scope=x']) expect(await agenda(t, token, '2027-05-01', '2027-06-30', scope), scope).toEqual(all);
+  });
+
+  it('never says that an activity is the person’s own, not even for the same name as the responsible person’s', async () => {
+    const t = await withPlan();
+    const token = await provider.sign({ ...person('sub-aino', 'aino@example.com', CLIENT_ID, 'editor'), name: 'Aino Virtanen' });
+    const items = [...(await agenda(t, token, '2027-05-01', '2027-06-30')), ...((await call(t, `/api/suite/feed?date=${TODAY}`, token)).json() as Feed).items];
+    expect(items.some((i) => i.detail?.includes('Aino Virtanen'))).toBe(true);
+    expect(items.every((i) => i.mine === false)).toBe(true);
   });
 });

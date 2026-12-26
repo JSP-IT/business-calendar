@@ -447,13 +447,21 @@ plan fills it with the seven example categories, as in local mode.
 The suite's dashboard asks the application, with the signed-in person's access token, for:
 
 - **Numbers** (`GET /api/suite/summary`): overdue activities that are not done (up to a year back), activities due
-  today, activities in the next 7 days, and all activities this year. Each links to the calendar.
+  today, activities in the next 7 days, and all activities this year. Each links to the calendar. What is overdue
+  comes from the same rule as the calendar's **Needs attention** list.
 - **The day's feed** (`GET /api/suite/feed?date=YYYY-MM-DD&tz=<time zone>`): the activities planned on the day
-  (all day, with the category and the responsible person; deadlines that are not done are highlighted), and the
-  activities marked done during the day, up to now.
+  (all day, with the category and the responsible person), and the activities marked done during the day, up to now.
+  What is not done yet is highlighted (`warning`) today, and overdue (`danger`) on an earlier day.
 - **The agenda** (`GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<time zone>`): the feed's planned
   activities for every day of a range of at most 92 days, repeats included, sorted by day (at most 500). An
   activity on a day has the same id as in that day's feed (`activity:<id>:<date>`), so the suite can merge them.
+  An activity that is not done stays on its day as overdue, whether it is marked as a deadline or not, so the dashboard's
+  Today lists as many overdue activities as the number says. Today asks for 84 days back; the number and the calendar go
+  back a year.
+
+`scope=all`, which the dashboard's Today adds to the agenda, changes nothing, because everyone sees the whole plan.
+`mine` is `false` in every item: the responsible people are names in the plan, not users who sign in, and the app does not
+guess from a name. The dashboard's **Only mine** therefore shows nothing of the calendar.
 
 Every role may see them. See the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).

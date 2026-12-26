@@ -12,8 +12,16 @@ All notable changes to this project are documented in this file. The format is b
   in local mode as before, and if single sign-on (`OIDC_ISSUER`) is set as well, the server does not start and tells
   why, so that nobody opens connections by mistake.
 
+### Fixed
+
+- The dashboard's Today in JSP-IT Business Suite now lists every overdue activity that the card's number counts (up to 84
+  days back). Before, an overdue activity was listed only if it was marked as a deadline. Activities that are due today
+  and not done are highlighted in the same way.
+
 ### Changed
 
+- Today's **Only mine** in the dashboard shows nothing of the calendar, because the responsible people are names in the
+  plan and not users.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
   protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
   and checks that nothing is sent anywhere.

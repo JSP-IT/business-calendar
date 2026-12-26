@@ -162,14 +162,15 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: ServerContext
 
   /**
    * Every day from `from` to `to` (at most 92 days) for JSP-IT Business Suite: the same agenda items as the feed, with
-   * the same ids for the same activity on the same day, so clients can merge them.
+   * the same ids for the same activity on the same day, so clients can merge them. The dashboard's `scope=all` changes
+   * nothing: every role sees the whole plan.
    */
   app.get('/api/suite/agenda', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     const q = parse(suiteAgendaQuery, req.query);
     const range = { from: q.from, to: q.to, tz: q.tz ?? serverTimeZone() };
-    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range) };
+    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.records.plan(), person.lang, publicUrl, range, ctx.now()) };
   });
 
   // Demo data for JSP-IT Business Suite. Everyone with a role may ask whether it is there; adding and removing it needs
