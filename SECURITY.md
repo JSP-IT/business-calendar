@@ -39,6 +39,10 @@ exposes the person's provider tokens or sends them anywhere else than the config
   address and status, and who sent it and when.
 - **Isolated mode (from version 0.8.0):** with `ISOLATED_MODE=true` the server makes no outbound connections. It serves
   local mode only; together with `OIDC_ISSUER`, or with any other value than `true` or `false`, it refuses to start.
+- **Offline copy (from version 0.9.0):** a service worker stores the application's own files, and only them, in the
+  browser's cache, so that the page opens without a network connection. It handles only the page and those files, never
+  the API or sign-in, and it stores no answers of the server: the shared plan is never in the browser's storage.
+  Without the server, a browser that has used server mode shows only that the server cannot be reached.
 - **Sign-in and sessions (server mode):** single sign-on only, with the OpenID Connect authorization code flow, PKCE,
   `state` and `nonce`; the ID token is validated (signature, issuer, audience, expiry, nonce). There are no
   passwords. Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Strict` cookie (`Secure`

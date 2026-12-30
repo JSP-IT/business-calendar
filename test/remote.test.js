@@ -68,6 +68,19 @@ describe('choosing the mode', () => {
     expect(await detectMode()).toEqual({ mode: 'unavailable' });
   });
 
+  it('does not fall back to local mode without a connection when this browser has used the server', async () => {
+    const offline = () => vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    fakeServer();
+    await detectMode();
+    offline();
+    expect(await detectMode()).toEqual({ mode: 'unavailable' });
+    // The site has been changed to local mode: from then on it opens offline too.
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, { mode: 'local' })));
+    expect(await detectMode()).toEqual({ mode: 'local' });
+    offline();
+    expect(await detectMode()).toEqual({ mode: 'local' });
+  });
+
   it('only takes http(s) addresses for the suite link', async () => {
     const server = fakeServer();
     server.config = { mode: 'server', providerName: ' ', suiteUrl: 'javascript:alert(1)' };

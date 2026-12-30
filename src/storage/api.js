@@ -62,26 +62,46 @@ export async function request(method, path, body, extraHeaders = {}) {
 }
 
 /**
+ * Remembered in this browser while the server says server mode. The page also opens without a connection (sw.js), and it
+ * must not then start an empty local plan in place of the shared one.
+ */
+export const SERVER_KEY = 'business-calendar:server';
+
+function serverRemembered() {
+  try {
+    return localStorage.getItem(SERVER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberServer(on) {
+  try {
+    if (on) localStorage.setItem(SERVER_KEY, '1');
+    else localStorage.removeItem(SERVER_KEY);
+  } catch {
+    // Storage can be unavailable, for example in some private browsing modes.
+  }
+}
+
+/**
  * How to run: { mode: 'server', providerName, suiteUrl, suiteLayer, suiteTasks } when the server says so; { mode: 'local' } when there is
- * no such server (404 or another refusal, a network error, or an answer that is not JSON, as from a static host);
- * { mode: 'unavailable' } when a server is there but failing (5xx), so that nobody works in a local plan by mistake.
+ * no such server (404 or another refusal, an answer that is not JSON, as from a static host, or no connection);
+ * { mode: 'unavailable' } when a server is there but failing (5xx), or cannot be reached and this browser has used
+ * server mode here, so that nobody works in a local plan by mistake.
  */
 export async function detectMode() {
   let res;
   try {
     res = await fetch('/api/config', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
   } catch {
-    return { mode: 'local' };
+    return { mode: serverRemembered() ? 'unavailable' : 'local' };
   }
   if (res.status >= 500) return { mode: 'unavailable' };
-  if (!res.ok) return { mode: 'local' };
-  let body;
-  try {
-    body = await res.json();
-  } catch {
-    return { mode: 'local' };
-  }
-  if (!body || body.mode !== 'server') return { mode: 'local' };
+  const body = res.ok ? await res.json().catch(() => null) : null;
+  const server = body?.mode === 'server';
+  rememberServer(server);
+  if (!server) return { mode: 'local' };
   return {
     mode: 'server',
     providerName: typeof body.providerName === 'string' && body.providerName.trim() ? body.providerName.trim() : null,
