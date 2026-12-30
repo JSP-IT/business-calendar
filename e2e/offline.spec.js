@@ -22,6 +22,7 @@ async function saved(page, name) {
   return readFileSync(await (await downloading).path());
 }
 
+const savedHere = (page) => expect(page.locator('.save-status')).toHaveText('Saved on this device');
 const upcoming = (page) => page.locator('.upcoming');
 const dialog = (page) => page.getByRole('dialog');
 
@@ -73,7 +74,7 @@ test('an isolated installation in local mode: the plan opens, changes and export
   // The first visit, with a connection.
   await page.goto(app.origin);
   await addActivity(page, 'Board meeting');
-  await expect(page.locator('.save-status')).toHaveText('Saved on this device');
+  await savedHere(page);
   await readyOffline(page);
   expect(forbidden).toEqual([]);
 
@@ -100,7 +101,7 @@ test('an isolated installation in local mode: the plan opens, changes and export
   expect(ics).toContain('SUMMARY:Fire drill');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
   expect((await saved(page, 'Export backup')).toString()).toContain('Fire drill');
-  await expect(page.locator('.save-status')).toHaveText('Saved on this device');
+  await savedHere(page);
 
   // The changes made offline are there after closing the browser once more, and when the server is back.
   await context.close();
@@ -183,6 +184,7 @@ test('a new version replaces the old one without disturbing an open page or the 
   await updateNow(page);
   await dialog(page).getByRole('button', { name: 'Save' }).click();
   await expect(upcoming(page)).toContainText('Fire drill');
+  await savedHere(page);
   expect((await saved(page, 'PDF')).subarray(0, 5).toString()).toBe('%PDF-');
   expect(await keptVersions(page)).toEqual([versionOf(first), versionOf(second)]);
   await expect(page.locator('html')).not.toHaveAttribute('data-version');
