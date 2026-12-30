@@ -14,9 +14,10 @@ const TYPES = {
 
 /**
  * Serves a folder like a plain static web host: no security headers (so the page's own Content-Security-Policy is the
- * one that counts) and nothing behind /api/ but the build's file. Keeps every request, with its method and path.
+ * one that counts) and nothing behind /api/ but the build's file. Keeps every request, with its method and path. A
+ * port of its own, or the given one: a site that comes back at the same address.
  */
-export async function serveStatic(root) {
+export async function serveStatic(root, port = 0) {
   const requests = [];
   // Read once, by address: a request chooses only from these, never a path on the disk.
   const files = new Map(
@@ -32,11 +33,15 @@ export async function serveStatic(root) {
     if (content) res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(content);
     else res.writeHead(404).end();
   });
-  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  await new Promise((done) => server.listen(port, '127.0.0.1', done));
   return {
     origin: `http://127.0.0.1:${server.address().port}`,
     requests,
-    close: () => new Promise((done) => server.close(done)),
+    close: () =>
+      new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      }),
   };
 }
 

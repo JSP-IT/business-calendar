@@ -194,9 +194,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       index: false,
       cacheControl: false,
       setHeaders: (res, path) => {
-        // index.html is checked for changes every time; hashed assets are kept for a year.
+        // The page and its service worker are checked for a new version every time; hashed assets are kept for a year.
         if (path.includes(`${sep}assets${sep}`)) res.header('Cache-Control', IMMUTABLE);
-        else if (path.endsWith('index.html')) res.header('Cache-Control', 'no-cache');
+        else if (/(index\.html|sw\.js)$/.test(path)) res.header('Cache-Control', 'no-cache');
       },
     });
     // The client uses hash-based addresses (#/templates), so the start page is the only page.

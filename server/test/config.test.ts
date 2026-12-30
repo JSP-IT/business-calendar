@@ -16,6 +16,7 @@ beforeAll(async () => {
   mkdirSync(join(clientDir, 'assets'));
   writeFileSync(join(clientDir, 'index.html'), '<!doctype html><div id="app"></div><script type="module" src="./assets/index-abc123.js"></script>');
   writeFileSync(join(clientDir, 'assets', 'index-abc123.js'), 'console.log(1)');
+  writeFileSync(join(clientDir, 'sw.js'), 'self.skipWaiting()');
   writeFileSync(join(clientDir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   // The build's own answer for static hosts (public/api/config).
   mkdirSync(join(clientDir, 'api'));
@@ -124,6 +125,11 @@ describe('serving the web client', () => {
       const asset = await t.app.inject({ method: 'GET', url: '/assets/index-abc123.js' });
       expect(asset.statusCode).toBe(200);
       expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      // The service worker (offline use): the browser asks for a new version on every visit.
+      const worker = await t.app.inject({ method: 'GET', url: '/sw.js' });
+      expect(worker.statusCode).toBe(200);
+      expect(worker.headers['cache-control']).toBe('no-cache');
+      expect(worker.headers['content-type']).toMatch(/javascript/);
       expect((await t.app.inject({ method: 'GET', url: '/favicon.svg' })).statusCode).toBe(200);
       expect((await t.app.inject({ method: 'GET', url: '/missing' })).statusCode).toBe(404);
       expect((await t.app.inject({ method: 'GET', url: '/assets/missing.js' })).statusCode).toBe(404);
@@ -136,7 +142,7 @@ describe('serving the web client', () => {
   it('sends the security headers of the static site on every response', async () => {
     for (const p of [null, provider]) {
       const t = await makeApp(p, undefined, { clientDir });
-      for (const url of ['/', '/assets/index-abc123.js', '/api/config', '/missing', '/healthz']) {
+      for (const url of ['/', '/sw.js', '/assets/index-abc123.js', '/api/config', '/missing', '/healthz']) {
         const res = await t.app.inject({ method: 'GET', url });
         expect(res.headers['content-security-policy'], url).toBe(CONTENT_SECURITY_POLICY);
         expect(res.headers['x-content-type-options'], url).toBe('nosniff');

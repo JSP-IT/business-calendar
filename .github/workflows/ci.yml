@@ -96,6 +96,7 @@ jobs:
           curl -fsS http://127.0.0.1:8080/api/config | grep -q '"mode":"local"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/data)" = "404"
           curl -fsSI http://127.0.0.1:8080/ | grep -qi 'cache-control: no-cache'
+          curl -fsSI http://127.0.0.1:8080/sw.js | grep -qi 'cache-control: no-cache'
           curl -fsSI http://127.0.0.1:8080/ | grep -qi "content-security-policy: default-src 'self'"
           curl -fsSI http://127.0.0.1:8080/ | grep -qi 'x-frame-options: DENY'
           asset=$(curl -fsS http://127.0.0.1:8080/ | grep -o 'assets/index-[^"]*\.js' | head -1)
