@@ -25,6 +25,9 @@ const SUITE_HOSTS: Readonly<Record<string, string>> = {
   cashflow: 'cashflow-planner',
   staff: 'staff-manager',
   timesheet: 'timesheet',
+  customers: 'customer-management',
+  projects: 'project-management',
+  invoices: 'invoicing',
   calendar: APP_ID,
 };
 

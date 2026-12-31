@@ -21,6 +21,9 @@ export const APP_NAMES = {
   'csv-excel-toolbox': { en: 'CSV and Excel Toolbox', fi: 'CSV- ja Excel-työkalut' },
   'stock-counter': { en: 'Stock Counter', fi: 'Inventaariolaskuri' },
   'mileage-tracker': { en: 'Mileage Tracker', fi: 'Ajopäiväkirja' },
+  'customer-management': { en: 'Customer Management', fi: 'Asiakkuudenhallinta' },
+  'project-management': { en: 'Project Management', fi: 'Projektinhallinta' },
+  invoicing: { en: 'Invoicing', fi: 'Laskutus' },
 };
 
 /** Whether the id is one of the JSP-IT apps. */

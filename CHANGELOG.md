@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - A browser that has used the app in server mode tells that the server cannot be reached when there is no connection.
   Before, it could open an empty local plan instead.
+- The coming Customer Management, Project Management and Invoicing are known by their names and addresses: their deadlines
+  have the name of the app in the language of the page, also when the app does not answer.
 
 ## [0.8.0] - 2026-12-26
 
