@@ -31,6 +31,9 @@ const NAMES = {
   'csv-excel-toolbox': ['CSV and Excel Toolbox', 'CSV- ja Excel-työkalut'],
   'stock-counter': ['Stock Counter', 'Inventaariolaskuri'],
   'mileage-tracker': ['Mileage Tracker', 'Ajopäiväkirja'],
+  'customer-management': ['Customer Management', 'Asiakkuudenhallinta'],
+  'project-management': ['Project Management', 'Projektinhallinta'],
+  invoicing: ['Invoicing', 'Laskutus'],
 };
 
 describe('the names of the apps', () => {
@@ -38,9 +41,9 @@ describe('the names of the apps', () => {
     language.value = 'en';
   });
 
-  it('are known for all 18 apps in both languages', () => {
+  it('are known for all 21 apps in both languages', () => {
     expect(Object.fromEntries(Object.entries(APP_NAMES).map(([id, n]) => [id, [n.en, n.fi]]))).toEqual(NAMES);
-    expect(Object.keys(APP_NAMES)).toHaveLength(18);
+    expect(Object.keys(APP_NAMES)).toHaveLength(21);
     expect(appName('timesheet', 'fi')).toBe('Tuntikirjaus');
     expect(appName('timesheet', 'en')).toBe('Timesheet');
     expect(appName('other-app', 'fi')).toBe('other-app');

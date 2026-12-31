@@ -345,6 +345,9 @@ describe('GET /api/suite-layer', () => {
     expect(appOfUrl('http://handovers:8080')).toBe('handover-log');
     expect(appOfUrl('https://cashflow.example.com')).toBe('cashflow-planner');
     expect(appOfUrl('http://cashflow-planner:8080')).toBe('cashflow-planner');
+    expect(appOfUrl('http://customers:8080')).toBe('customer-management');
+    expect(appOfUrl('https://projects.example.com')).toBe('project-management');
+    expect(appOfUrl('http://invoices:8080')).toBe('invoicing');
     expect(appOfUrl('https://intranet.example.com:8443/meetings')).toBe('intranet.example.com:8443');
   });
 
