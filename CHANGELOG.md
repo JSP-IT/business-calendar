@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
 ### Added
 
 - The app works **offline** in local mode: after the first visit over HTTPS (or on `localhost`) you can open and change the plan, and make PDF, iCalendar and backup files without a
@@ -16,7 +18,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - A browser that has used the app in server mode tells that the server cannot be reached when there is no connection.
   Before, it could open an empty local plan instead.
-- The coming Customer Management, Project Management and Invoicing are known by their names and addresses: their deadlines
+- Customer Management, Project Management and Invoicing are known by their names and addresses: their deadlines
   have the name of the app in the language of the page, also when the app does not answer.
 
 ## [0.8.0] - 2026-12-26
@@ -254,7 +256,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/JSP-IT/business-calendar/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/business-calendar/compare/v0.7.5...v0.8.0
 [0.7.5]: https://github.com/JSP-IT/business-calendar/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/JSP-IT/business-calendar/compare/v0.7.3...v0.7.4
