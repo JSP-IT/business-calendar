@@ -605,7 +605,7 @@ How it works: the browser asks the calendar's own server (`GET /api/suite-layer?
 most 400 days). The server asks every app's `GET /api/suite/agenda` in parallel, in parts of at most 92 days, with
 the signed-in person's **own access token**; each app applies the person's role there. No service accounts or
 shared secrets are involved: Keycloak puts every app the person has a role in into the token's audience. Each call
-has 5 seconds, and redirects are not followed. The answers are checked as untrusted input (contract version 1,
+has 5 seconds, and redirects are not followed; an app that cannot be reached is not asked for the other parts. The answers are checked as untrusted input (contract version 1,
 types, lengths; only `http`/`https` links) and kept for at most a minute per session and range.
 
 **The person's tokens:** at sign-in, the access token, the refresh token and the access token's expiry are kept in
