@@ -250,7 +250,12 @@ export class SuiteLayer {
     const parts = splitRange(from, to);
     const perApp = await Promise.all(
       this.urls.map(async (base) => {
-        const results = await Promise.all(parts.map((part) => this.callPart(base, part, tz, token, lang)));
+        // An app that cannot be reached is asked once and not for every part: looking up the address of a missing app
+        // is slow and would keep the other apps waiting until they seem to be missing as well.
+        const first = await this.callPart(base, parts[0]!, tz, token, lang);
+        const unreachable = first.state === 'unavailable' && (first.reason === 'timeout' || first.reason === 'network');
+        const rest = unreachable ? [] : await Promise.all(parts.slice(1).map((part) => this.callPart(base, part, tz, token, lang)));
+        const results = [first, ...rest];
         const ok = results.filter((r): r is Extract<PartResult, { state: 'ok' }> => r.state === 'ok');
         const app = ok[0]?.app ?? this.known.get(base) ?? appOfUrl(base);
         if (ok[0]) this.known.set(base, ok[0].app);

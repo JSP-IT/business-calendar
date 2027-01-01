@@ -31,7 +31,10 @@ RUN npm ci --omit=dev --workspace=server --no-audit --no-fund \
 
 # 3. Runtime image. It has no RUN steps, so it builds for any platform without emulation.
 FROM node:24-alpine
+# Address lookups use these threads. With Node's own four, a few apps that are missing would keep the lookups of the others
+# waiting, so that they seem to be missing as well. SUITE_AGENDA_URLS takes 20 apps at most.
 ENV NODE_ENV=production \
+    UV_THREADPOOL_SIZE=24 \
     HOST=0.0.0.0 \
     PORT=8080 \
     DATABASE_PATH=/data/business-calendar.db \

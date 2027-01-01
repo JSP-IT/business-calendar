@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- When one or two apps of Business Suite were stopped, the calendar told that many others could not be reached either.
+  Now only those that are stopped are named, and an app that does not answer is asked once and not for every part of the year.
+
 ## [0.9.0] - 2027-01-01
 
 ### Added

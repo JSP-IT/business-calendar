@@ -351,6 +351,16 @@ describe('GET /api/suite-layer', () => {
     expect(appOfUrl('https://intranet.example.com:8443/meetings')).toBe('intranet.example.com:8443');
   });
 
+  it('asks an app that does not answer once, and the others for every part of the year', async () => {
+    const ok = await fakeApp('business-checklists', (req) => agenda('business-checklists', req, []));
+    const broken = await fakeApp('employee-onboarding', () => ({ status: 500, body: { error: 'internal' } }));
+    const slow = await fakeApp('quotation-calculator', (req) => ({ ...agenda('quotation-calculator', req, []), delayMs: 1500 }));
+    const t = await layerApp([ok, broken, slow].map((a) => a.url), 300);
+    const answer = await layer(await as(t, provider, 'viewer'), '2027-01-01', '2027-12-31');
+    expect(answer.sources.map((s) => s.state)).toEqual(['ok', 'unavailable', 'unavailable']);
+    expect([ok, broken, slow].map((a) => a.requests.length)).toEqual([4, 4, 1]);
+  });
+
   it('names an app that stopped answering by the name it answered with before', async () => {
     let up = true;
     const meetings = await fakeApp('meeting-minutes', (req) => (up ? agenda('meeting-minutes', req, []) : { status: 502 }));
