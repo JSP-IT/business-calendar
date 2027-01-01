@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.1] - 2027-01-01
+
 ### Fixed
 
 - When one or two apps of Business Suite were stopped, the calendar told that many others could not be reached either.
@@ -261,7 +263,8 @@ static host as before.
 - Sample data, Finnish and English user interface, light and dark themes, desktop and phone layouts.
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI and release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/business-calendar/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/JSP-IT/business-calendar/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/JSP-IT/business-calendar/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/business-calendar/compare/v0.7.5...v0.8.0
 [0.7.5]: https://github.com/JSP-IT/business-calendar/compare/v0.7.4...v0.7.5
