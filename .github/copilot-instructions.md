@@ -31,6 +31,10 @@ npm run licenses       # licences of the production dependencies
 - **The offline copy holds only the build's files.** The service worker is generated in `vite.config.js` and lists them. It
   never answers or stores `/api/` or `/auth/`, and a browser that has used server mode never opens local mode when the server
   is away. `e2e/offline.spec.js` covers this, and that a new version does not break an open page.
+- **Several organizations.** With `ORGANIZATIONS_PATH` one process has an application of its own for every organization
+  (`server/src/organizations.ts`). So nothing of an organization may be kept in a variable of a module or read from
+  `process.env` outside `index.ts`: it goes through `Config`, and `startApp` in `server/src/start.ts` closes everything it
+  opens. A new setting goes into `hosting` in `start.ts`.
 - **Outbound connections: one gate.** `isolation()` in `server/src/config.ts` refuses `ISOLATED_MODE=true` together with
   `OIDC_ISSUER`, and `server/src/app.ts` creates the sign-in client and
   `services/suite-bar.ts`, `suite-tasks.ts` and `suite-layer.ts` only in server mode. A new
