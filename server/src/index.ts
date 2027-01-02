@@ -1,45 +1,40 @@
-import { buildApp } from './app.ts';
-import { loadConfig, type Config } from './config.ts';
-import { openDatabase, type Db } from './db/database.ts';
+// Starts the server. Without OIDC_ISSUER (local mode) it only serves the web client, which keeps its data in the
+// browser; with OIDC_ISSUER (server mode) it also opens the database and serves the API.
+import type { Config } from './config.ts';
+import { loadConfig } from './config.ts';
+import { buildOrganizations, checkProcess, FOLDER_SETTING, type Organizations, type RunningApp } from './organizations.ts';
+import { hosting, startApp } from './start.ts';
 
+// One organization, as always, or one for each file in a folder.
+const folder = process.env[FOLDER_SETTING]?.trim();
 let config: Config;
+let several: { server: RunningApp['app']; organizations: Organizations } | null = null;
+let running: RunningApp;
 try {
+  if (folder) checkProcess(hosting, process.env);
   config = loadConfig();
+  const logger = { level: config.logLevel };
+  if (folder) {
+    const { server, organizations } = buildOrganizations(hosting, process.env, logger);
+    several = { server, organizations };
+    running = { app: server, close: () => server.close() };
+  } else {
+    running = await startApp(config, logger);
+  }
 } catch (err) {
-  // Server mode without a complete single sign-on configuration must not start: it would have no way to sign in.
-  console.error(err instanceof Error ? err.message : err);
+  // Refuse to start with a clear message rather than run a half-configured server mode.
+  console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
 }
-
-// Local mode stores nothing on the server: the plan stays in each browser.
-let db: Db | null = null;
-if (config.mode === 'server') {
-  try {
-    db = openDatabase(config.databasePath);
-  } catch (err) {
-    console.error(`Cannot open the database ${config.databasePath}: ${err instanceof Error ? err.message : String(err)}`);
-    process.exit(1);
-  }
-}
-
-const app = await buildApp({ config, db, logger: { level: config.logLevel } });
-if (config.oidc) {
-  app.log.info(
-    { issuer: config.oidc.issuer, clientId: config.oidc.clientId, database: config.databasePath, suiteAgendaApps: config.suiteAgendaUrls.length },
-    'server mode: single sign-on and a shared plan',
-  );
-} else {
-  app.log.info('local mode: the plan is stored in each browser');
-  if (config.isolated) app.log.info({ ignored: config.ignoredSettings }, 'isolated mode: no outbound connections');
-}
+const { app, close } = running;
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');
-  await app.close();
-  db?.close();
+  await close();
   process.exit(0);
 };
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host: config.host, port: config.port });
+await several?.organizations.watch();
